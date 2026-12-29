@@ -19,7 +19,8 @@ static void wx_exit_callback(u64 status, u64 param, void *userdata) {
 static void wx_render(const WxDesktopState *state) {
     u32 *pixels = wx_video_framebuffer();
     if (state->screen == WX_SCREEN_DESKTOP || state->screen == WX_SCREEN_START_MENU) {
-        wx_draw_desktop(pixels, wx_width, wx_height, state->desktop_selection,
+        wx_draw_desktop(pixels, wx_width, wx_height,
+                        state->screen == WX_SCREEN_START_MENU ? state->selected_item : state->desktop_selection,
                         state->screen == WX_SCREEN_START_MENU);
     } else {
         wx_draw_app(pixels, wx_width, wx_height, wx_desktop_screen_title(state->screen));
