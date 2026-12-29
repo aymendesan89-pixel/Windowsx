@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - ".github/workflows/ps3dev-toolchain-check.yml"
+      - "src/desktop/**"
 
 permissions:
   contents: read
@@ -53,3 +54,11 @@ jobs:
           ppu-ld --version
           test -d "$PS3DEV"
           echo "PS3DEV toolchain was downloaded and compiler commands are available."
+
+      - name: Cross-compile desktop shell core
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          ppu-gcc -std=c99 -Wall -Wextra -Werror -O2 -c src/desktop/desktop_state.c -o build/desktop_state.o
+          file build/desktop_state.o
+          echo "Desktop shell core compiled successfully for the PS3 PPU target."
