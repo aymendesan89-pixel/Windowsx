@@ -43,15 +43,20 @@ jobs:
           echo "$RUNNER_TEMP/ps3dev/ppu/bin" >> "$GITHUB_PATH"
           echo "$RUNNER_TEMP/ps3dev/spu/bin" >> "$GITHUB_PATH"
 
-      - name: Locate and verify the installed PSL1GHT SDK
+      - name: Build and install official PSL1GHT SDK
         run: |
           set -euo pipefail
-          rules_file="$(find "$RUNNER_TEMP" -type f -name ppu_rules -print -quit)"
-          test -n "$rules_file" || { echo "PSL1GHT ppu_rules was not found in the toolchain archive."; exit 1; }
-          PSL1GHT="${rules_file%/ppu_rules}"
-          test -f "$PSL1GHT/ppu/include/io/pad.h"
-          echo "PSL1GHT=$PSL1GHT" >> "$GITHUB_ENV"
-          echo "Verified PSL1GHT rules and DualShock pad header at $PSL1GHT"
+          export PS3DEV="$RUNNER_TEMP/ps3dev"
+          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
+          git clone --depth 1 https://github.com/ps3dev/PSL1GHT.git "$RUNNER_TEMP/PSL1GHT-src"
+          cd "$RUNNER_TEMP/PSL1GHT-src"
+          make install-ctrl
+          make -j2
+          make install
+          test -f "$PS3DEV/PSL1GHT/ppu_rules"
+          test -f "$PS3DEV/PSL1GHT/ppu/include/io/pad.h"
+          echo "PSL1GHT=$PS3DEV/PSL1GHT" >> "$GITHUB_ENV"
+          echo "$PS3DEV/PSL1GHT installed successfully"
 
       - name: Verify compiler tools
         run: |
