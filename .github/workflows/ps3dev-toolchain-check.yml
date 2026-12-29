@@ -1,0 +1,55 @@
+name: PS3 SDK toolchain check
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/ps3dev-toolchain-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  toolchain:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc libelf-dev autoconf automake bison flex make texinfo patch wget zlib1g-dev libtool-bin bzip2 pkg-config libssl-dev
+
+      - name: Download official PS3DEV toolchain package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          asset_url="$(gh api repos/ps3dev/ps3toolchain/releases --jq '
+            map(select(.prerelease and (.draft | not)))
+            | sort_by(.published_at)
+            | reverse
+            | .[0].assets[]
+            | select(.name == "ps3dev-linux-X64.tar.gz")
+            | .browser_download_url
+          ')"
+          test -n "$asset_url"
+          curl -fL "$asset_url" -o ps3dev-toolchain.tar.gz
+          mkdir -p "$RUNNER_TEMP/ps3dev"
+          tar -xzf ps3dev-toolchain.tar.gz -C "$RUNNER_TEMP"
+          echo "PS3DEV=$RUNNER_TEMP/ps3dev" >> "$GITHUB_ENV"
+          echo "PSL1GHT=$RUNNER_TEMP/ps3dev" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/ps3dev/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/ps3dev/ppu/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/ps3dev/spu/bin" >> "$GITHUB_PATH"
+
+      - name: Verify compiler tools
+        run: |
+          set -euo pipefail
+          command -v ppu-gcc
+          ppu-gcc --version
+          command -v ppu-ld
+          ppu-ld --version
+          test -d "$PS3DEV"
+          echo "PS3DEV toolchain was downloaded and compiler commands are available."
