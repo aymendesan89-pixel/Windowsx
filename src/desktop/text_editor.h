@@ -6,10 +6,12 @@ typedef struct {
  unsigned int length;
  unsigned int key_selection;
  char status[48];
+ char filename[256];
 } WxTextEditor;
 void wx_editor_init(WxTextEditor *ed);
 void wx_editor_move(WxTextEditor *ed,int dx,int dy);
 void wx_editor_type(WxTextEditor *ed);
+int wx_editor_open(WxTextEditor *ed,const char *path);
 void wx_editor_backspace(WxTextEditor *ed);
 int wx_editor_save(WxTextEditor *ed);
 #endif
