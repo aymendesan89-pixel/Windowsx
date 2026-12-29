@@ -1,0 +1,53 @@
+#include "draw.h"
+#include <string.h>
+
+static void pixel(u32 *p,u32 w,u32 h,int x,int y,u32 c){if(x>=0&&y>=0&&(u32)x<w&&(u32)y<h)p[(u32)y*w+(u32)x]=c;}
+static void rect(u32*p,u32 w,u32 h,int x,int y,int rw,int rh,u32 c){int a,b;if(rw<0||rh<0)return;for(b=0;b<rh;b++)for(a=0;a<rw;a++)pixel(p,w,h,x+a,y+b,c);}
+static const unsigned char glyphs[36][7]={
+{14,17,17,31,17,17,17},{30,17,17,30,17,17,30},{14,17,16,16,16,17,14},{30,17,17,17,17,17,30},
+{31,16,16,30,16,16,31},{31,16,16,30,16,16,16},{14,17,16,23,17,17,15},{17,17,17,31,17,17,17},
+{14,4,4,4,4,4,14},{7,2,2,2,18,18,12},{17,18,20,24,20,18,17},{16,16,16,16,16,16,31},
+{17,27,21,21,17,17,17},{17,25,21,19,17,17,17},{14,17,17,17,17,17,14},{30,17,17,30,16,16,16},
+{14,17,17,17,21,18,13},{30,17,17,30,20,18,17},{15,16,16,14,1,1,30},{31,4,4,4,4,4,4},
+{17,17,17,17,17,17,14},{17,17,17,17,17,10,4},{17,17,17,21,21,21,10},{17,17,10,4,10,17,17},
+{17,17,10,4,4,4,4},{31,1,2,4,8,16,31},
+{14,17,19,21,25,17,14},{4,12,4,4,4,4,14},{14,17,1,2,4,8,31},{30,1,1,14,1,1,30},
+{2,6,10,18,31,2,2},{31,16,16,30,1,1,30},{14,16,16,30,17,17,14},{31,1,2,4,8,8,8},
+{14,17,17,14,17,17,14},{14,17,17,15,1,1,14}
+};
+static void text(u32*p,u32 w,u32 h,int x,int y,const char*s,u32 color,int scale){
+ for(;*s;s++){unsigned char ch=(unsigned char)*s;int idx=-1,r,col;
+ if(ch>='a'&&ch<='z')ch=(unsigned char)(ch-32);
+ if(ch>='A'&&ch<='Z')idx=ch-'A';else if(ch>='0'&&ch<='9')idx=26+ch-'0';
+ if(idx>=0){for(r=0;r<7;r++)for(col=0;col<5;col++)if(glyphs[idx][r]&(1<<(4-col)))rect(p,w,h,x+col*scale,y+r*scale,scale,scale,color);}
+ else if(ch=='-')rect(p,w,h,x,y+3*scale,4*scale,scale,color);
+ x+=6*scale;
+ }
+}
+static void icon(u32*p,u32 w,u32 h,int x,int y,int kind,int selected){
+ u32 bg=selected?0x665C9FEA:0x553A6B9A;rect(p,w,h,x-10,y-8,92,78,bg);
+ if(kind==0){rect(p,w,h,x+8,y+8,48,38,0xFFE8B64D);rect(p,w,h,x+8,y+8,20,8,0xFFFFD66B);rect(p,w,h,x+13,y+20,38,3,0xFF9B6A24);}
+ if(kind==1){rect(p,w,h,x+12,y+5,38,38,0xFF4DB6AC);rect(p,w,h,x+20,y+13,22,22,0xFF173B55);rect(p,w,h,x+28,y+20,8,8,0xFFFFFFFF);}
+ if(kind==2){rect(p,w,h,x+12,y+4,38,42,0xFFF2F2F2);rect(p,w,h,x+19,y+14,24,3,0xFF3478B8);rect(p,w,h,x+19,y+22,24,3,0xFF3478B8);rect(p,w,h,x+19,y+30,18,3,0xFF3478B8);}
+ if(kind==3){rect(p,w,h,x+13,y+5,36,36,0xFF9CB4C9);rect(p,w,h,x+22,y+14,18,18,0xFF41566C);}
+ if(kind==4){rect(p,w,h,x+10,y+8,42,32,0xFF78A9D1);rect(p,w,h,x+15,y+13,32,22,0xFF263C5A);}
+}
+void wx_draw_desktop(u32*p,u32 w,u32 h,unsigned int selection,int start_open){
+ u32 x,y; if(!p||!w||!h)return;
+ for(y=0;y<h;y++){u32 b=0xFF142A48+(y*18/h);for(x=0;x<w;x++){u32 r=13+(x*18/w),g=35+(y*20/h);p[y*w+x]=0xFF000000|(r<<16)|(g<<8)|b;}}
+ rect(p,w,h,0,(int)h-54,(int)w,54,0xE9162233);
+ text(p,w,h,22,(int)h-38,"WINDOWS X",0xFFFFFFFF,2);
+ text(p,w,h,(int)w-170,(int)h-36,"1080P",0xFFDCE8F5,2);
+ {const char* labels[5]={"FILES","MEDIA","EDITOR","SETTINGS","ABOUT"};int i;for(i=0;i<5;i++){int ix=34+(i%2)*120,iy=40+(i/2)*122;icon(p,w,h,ix,iy,i,i==(int)selection);text(p,w,h,ix-5,iy+56,labels[i],0xFFFFFFFF,1);}}
+ if(start_open){int sx=24,sy=(int)h-440;rect(p,w,h,sx,sy,390,380,0xF025354A);rect(p,w,h,sx,sy,390,42,0xFF31577C);text(p,w,h,sx+18,sy+15,"WINDOWS X",0xFFFFFFFF,2);
+ const char* items[5]={"FILE MANAGER","MEDIA CENTER","TEXT EDITOR","SETTINGS","ABOUT"};int i;for(i=0;i<5;i++){int yy=sy+62+i*58;if(i==(int)selection)rect(p,w,h,sx+10,yy-8,370,48,0xFF426C91);text(p,w,h,sx+24,yy+4,items[i],0xFFFFFFFF,2);}}
+}
+void wx_draw_app(u32*p,u32 w,u32 h,const char*title){
+ if(!p||!w||!h)return;
+ rect(p,w,h,90,65,(int)w-180,(int)h-155,0xFFF0F3F7);
+ rect(p,w,h,90,65,(int)w-180,48,0xFF244E75);
+ text(p,w,h,116,82,title?title:"WINDOWS X",0xFFFFFFFF,2);
+ rect(p,w,h,90,(int)h-54,(int)w-180,1,0xFFB8C4D0);
+ text(p,w,h,125,145,"WELCOME TO WINDOWS X",0xFF20364C,3);
+ text(p,w,h,125,190,"PRESS CIRCLE TO RETURN",0xFF38566F,2);
+}
