@@ -1,0 +1,69 @@
+#include <stdlib.h>
+#include <string.h>
+#include <malloc.h>
+#include <unistd.h>
+#include <sys/process.h>
+#include <sysutil/sysutil.h>
+#include <io/pad.h>
+#include <rsx/rsx.h>
+#include "desktop_state.h"
+#include "rsxutil.h"
+
+SYS_PROCESS_PARAM(1001, 0x100000);
+static volatile int wx_running = 1;
+static void wx_exit_callback(u64 status, u64 param, void *userdata) {
+    (void)param; (void)userdata;
+    if (status == SYSUTIL_EXIT_GAME) wx_running = 0;
+}
+static void wx_render(const WxDesktopState *state) {
+    /* First native RSX frame: a calm desktop canvas. */
+    u32 color = 0x17243A;
+    if (state->screen == WX_SCREEN_START_MENU) color = 0x203653;
+    if (state->selected_item == 1) color = 0x183047;
+    if (state->selected_item == 2) color = 0x1C3048;
+    if (state->selected_item == 3) color = 0x20344B;
+    if (state->selected_item == 4) color = 0x24384F;
+    rsxSetClearColor(wx_context, color);
+    rsxSetClearDepthStencil(wx_context, 0xffff);
+    rsxClearSurface(wx_context, GCM_CLEAR_R | GCM_CLEAR_G | GCM_CLEAR_B |
+                               GCM_CLEAR_A | GCM_CLEAR_S | GCM_CLEAR_Z);
+    wx_video_flip();
+}
+int main(void) {
+    void *host = memalign(1024 * 1024, 0x100000);
+    WxDesktopState state;
+    padInfo info;
+    padData data;
+    if (!host) return 1;
+    wx_desktop_init(&state);
+    wx_video_init(host, 0x100000);
+    ioPadInit(7);
+    sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0, wx_exit_callback, 0);
+    memset(&data, 0, sizeof(data));
+    while (wx_running && state.running) {
+        sysUtilCheckCallback();
+        if (ioPadGetInfo(&info) == 0) {
+            int i;
+            for (i = 0; i < MAX_PADS; ++i) {
+                if (info.status[i]) {
+                    memset(&data, 0, sizeof(data));
+                    if (ioPadGetData(i, &data) == 0 && data.len) {
+                        if (data.BTN_UP) wx_desktop_handle_key(&state, WX_KEY_UP);
+                        else if (data.BTN_DOWN) wx_desktop_handle_key(&state, WX_KEY_DOWN);
+                        else if (data.BTN_START) wx_desktop_handle_key(&state, WX_KEY_START);
+                        else if (data.BTN_CIRCLE) wx_desktop_handle_key(&state, WX_KEY_CANCEL);
+                        else if (data.BTN_CROSS) wx_desktop_handle_key(&state, WX_KEY_CONFIRM);
+                    }
+                    break;
+                }
+            }
+        }
+        wx_render(&state);
+        usleep(16000);
+    }
+    sysUtilUnregisterCallback(SYSUTIL_EVENT_SLOT0);
+    ioPadEnd();
+    wx_video_shutdown();
+    free(host);
+    return 0;
+}
