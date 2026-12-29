@@ -12,4 +12,5 @@ void wx_fm_refresh(WxFileManager *fm);
 void wx_fm_move(WxFileManager *fm,int direction);
 void wx_fm_enter(WxFileManager *fm);
 void wx_fm_parent(WxFileManager *fm);
+int wx_fm_selected_file_path(WxFileManager *fm,char *out,unsigned int size);
 #endif
