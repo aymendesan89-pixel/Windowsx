@@ -10,6 +10,7 @@
 gcmContextData *wx_context = 0;
 u32 wx_width, wx_height, wx_current_fb = 0;
 static u32 wx_first_fb = 1, wx_pitch, wx_offsets[2];
+static void wx_set_target(u32 index);
 static u32 *wx_color[2], *wx_depth;
 static u32 wx_depth_offset;
 
@@ -40,6 +41,7 @@ void wx_video_init(void *host_addr, u32 host_size) {
     gcmSetDisplayBuffer(1, wx_offsets[1], wx_pitch, wx_width, wx_height);
     wx_depth = (u32*)rsxMemalign(64, wx_height * wx_pitch * 2);
     rsxAddressToOffset(wx_depth, &wx_depth_offset);
+    wx_set_target(wx_current_fb);
 }
 static void wx_set_target(u32 index) {
     gcmSurface sf;
