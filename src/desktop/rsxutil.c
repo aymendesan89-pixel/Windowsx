@@ -60,7 +60,7 @@ static void wx_set_target(u32 index) {
     sf.width = wx_width; sf.height = wx_height;
     rsxSetSurface(wx_context, &sf);
 }
-void wx_video_flip(void) {
+u32 *wx_video_framebuffer(void) { return wx_color[wx_current_fb]; }\n\nvoid wx_video_flip(void) {
     if (!wx_first_fb) wx_wait_flip(); else gcmResetFlipStatus();
     gcmSetFlip(wx_context, wx_current_fb);
     rsxFlushBuffer(wx_context);
