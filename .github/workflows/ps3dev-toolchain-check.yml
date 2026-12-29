@@ -75,3 +75,14 @@ jobs:
           ppu-gcc -std=c99 -Wall -Wextra -Werror -O2 -I src/desktop -I "$PSL1GHT/ppu/include" -c src/desktop/ps3_pad_probe.c -o build/ps3_pad_probe.o
           file build/desktop_state.o build/ps3_pad_probe.o
           echo "Desktop state and verified PSL1GHT pad input modules compiled for PPU."
+      - name: Build native RSX desktop executable
+        run: |
+          set -euo pipefail
+          export PS3DEV="$RUNNER_TEMP/ps3dev"
+          export PSL1GHT="$PS3DEV/PSL1GHT"
+          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
+          make -C src/desktop
+          test -s src/desktop/WINDOWSX.elf
+          test -s src/desktop/WINDOWSX.self
+          file src/desktop/WINDOWSX.elf src/desktop/WINDOWSX.self
+          echo "Native WINDOWS X RSX executable and SELF built."
