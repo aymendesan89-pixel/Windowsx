@@ -28,6 +28,8 @@ static void wx_render(const WxDesktopState *state) {
                         state->screen == WX_SCREEN_START_MENU);
     } else if (state->screen == WX_SCREEN_FILE_MANAGER) {
         wx_draw_file_manager(pixels, wx_width, wx_height, &wx_file_manager);
+    } else if (state->screen == WX_SCREEN_TEXT_EDITOR) {
+        wx_draw_text_editor(pixels, wx_width, wx_height, &wx_editor);
     } else {
         wx_draw_app(pixels, wx_width, wx_height, wx_desktop_screen_title(state->screen));
     }
@@ -40,7 +42,8 @@ int main(void) {
     padData data;
     if (!host) return 1;
     wx_desktop_init(&state);
-    wx_fm_init(&wx_file_manager);\n    wx_editor_init(&wx_editor);
+    wx_fm_init(&wx_file_manager);
+    wx_editor_init(&wx_editor);
     wx_video_init(host, 0x100000);
     ioPadInit(7);
     sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0, wx_exit_callback, 0);
@@ -69,7 +72,8 @@ int main(void) {
                             else if (data.BTN_CIRCLE) wx_fm_parent(&wx_file_manager);
                             else if (data.BTN_START) wx_desktop_handle_key(&state, WX_KEY_START);
                         } else if (data.BTN_UP) wx_desktop_handle_key(&state, WX_KEY_UP);
-                        else if (data.BTN_DOWN) wx_desktop_handle_key(&state, WX_KEY_DOWN);                        else if (data.BTN_LEFT) wx_desktop_handle_key(&state, WX_KEY_LEFT);
+                        else if (data.BTN_DOWN) wx_desktop_handle_key(&state, WX_KEY_DOWN);
+                        else if (data.BTN_LEFT) wx_desktop_handle_key(&state, WX_KEY_LEFT);
                         else if (data.BTN_RIGHT) wx_desktop_handle_key(&state, WX_KEY_RIGHT);
                         else if (data.BTN_START) wx_desktop_handle_key(&state, WX_KEY_START);
                         else if (data.BTN_CIRCLE) wx_desktop_handle_key(&state, WX_KEY_CANCEL);
