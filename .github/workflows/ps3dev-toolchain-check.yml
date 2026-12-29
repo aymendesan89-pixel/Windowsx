@@ -86,6 +86,10 @@ jobs:
           test -s src/desktop/WINDOWSX.self
           file src/desktop/WINDOWSX.elf src/desktop/WINDOWSX.self
           echo "Native WINDOWS X RSX executable and SELF built."
+          make -C src/desktop WINDOWSX.pkg
+          test -s src/desktop/WINDOWSX.pkg
+          file src/desktop/WINDOWSX.pkg
+          echo "Native WINDOWS X installable PKG built."
 
       - name: Upload native PS3 build artifacts
         uses: actions/upload-artifact@v4
@@ -94,5 +98,6 @@ jobs:
           path: |
             src/desktop/WINDOWSX.elf
             src/desktop/WINDOWSX.self
+            src/desktop/WINDOWSX.pkg
           if-no-files-found: error
           retention-days: 30
