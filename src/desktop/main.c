@@ -9,6 +9,7 @@
 #include "desktop_state.h"
 #include "rsxutil.h"
 #include "draw.h"
+#include "file_manager.h"
 
 SYS_PROCESS_PARAM(1001, 0x100000);
 static volatile int wx_running = 1;
@@ -16,12 +17,15 @@ static void wx_exit_callback(u64 status, u64 param, void *userdata) {
     (void)param; (void)userdata;
     if (status == SYSUTIL_EXIT_GAME) wx_running = 0;
 }
+static WxFileManager wx_file_manager;
 static void wx_render(const WxDesktopState *state) {
     u32 *pixels = wx_video_framebuffer();
     if (state->screen == WX_SCREEN_DESKTOP || state->screen == WX_SCREEN_START_MENU) {
         wx_draw_desktop(pixels, wx_width, wx_height,
                         state->screen == WX_SCREEN_START_MENU ? state->selected_item : state->desktop_selection,
                         state->screen == WX_SCREEN_START_MENU);
+    } else if (state->screen == WX_SCREEN_FILE_MANAGER) {
+        wx_draw_file_manager(pixels, wx_width, wx_height, &wx_file_manager);
     } else {
         wx_draw_app(pixels, wx_width, wx_height, wx_desktop_screen_title(state->screen));
     }
@@ -34,6 +38,7 @@ int main(void) {
     padData data;
     if (!host) return 1;
     wx_desktop_init(&state);
+    wx_fm_init(&wx_file_manager);
     wx_video_init(host, 0x100000);
     ioPadInit(7);
     sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0, wx_exit_callback, 0);
@@ -46,9 +51,14 @@ int main(void) {
                 if (info.status[i]) {
                     memset(&data, 0, sizeof(data));
                     if (ioPadGetData(i, &data) == 0 && data.len) {
-                        if (data.BTN_UP) wx_desktop_handle_key(&state, WX_KEY_UP);
-                        else if (data.BTN_DOWN) wx_desktop_handle_key(&state, WX_KEY_DOWN);
-                        else if (data.BTN_LEFT) wx_desktop_handle_key(&state, WX_KEY_LEFT);
+                        if (state.screen == WX_SCREEN_FILE_MANAGER) {
+                            if (data.BTN_UP) wx_fm_move(&wx_file_manager, -1);
+                            else if (data.BTN_DOWN) wx_fm_move(&wx_file_manager, 1);
+                            else if (data.BTN_CROSS) wx_fm_enter(&wx_file_manager);
+                            else if (data.BTN_CIRCLE) wx_fm_parent(&wx_file_manager);
+                            else if (data.BTN_START) wx_desktop_handle_key(&state, WX_KEY_START);
+                        } else if (data.BTN_UP) wx_desktop_handle_key(&state, WX_KEY_UP);
+                        else if (data.BTN_DOWN) wx_desktop_handle_key(&state, WX_KEY_DOWN);                        else if (data.BTN_LEFT) wx_desktop_handle_key(&state, WX_KEY_LEFT);
                         else if (data.BTN_RIGHT) wx_desktop_handle_key(&state, WX_KEY_RIGHT);
                         else if (data.BTN_START) wx_desktop_handle_key(&state, WX_KEY_START);
                         else if (data.BTN_CIRCLE) wx_desktop_handle_key(&state, WX_KEY_CANCEL);
