@@ -39,11 +39,19 @@ jobs:
           curl -fL "$asset_url" -o ps3dev-toolchain.tar.gz
           mkdir -p "$RUNNER_TEMP/ps3dev"
           tar -xzf ps3dev-toolchain.tar.gz -C "$RUNNER_TEMP"
-          echo "PS3DEV=$RUNNER_TEMP/ps3dev" >> "$GITHUB_ENV"
-          echo "PSL1GHT=$RUNNER_TEMP/ps3dev" >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/ps3dev/bin" >> "$GITHUB_PATH"
           echo "$RUNNER_TEMP/ps3dev/ppu/bin" >> "$GITHUB_PATH"
           echo "$RUNNER_TEMP/ps3dev/spu/bin" >> "$GITHUB_PATH"
+
+      - name: Locate and verify the installed PSL1GHT SDK
+        run: |
+          set -euo pipefail
+          rules_file="$(find "$RUNNER_TEMP" -type f -name ppu_rules -print -quit)"
+          test -n "$rules_file" || { echo "PSL1GHT ppu_rules was not found in the toolchain archive."; exit 1; }
+          PSL1GHT="${rules_file%/ppu_rules}"
+          test -f "$PSL1GHT/ppu/include/io/pad.h"
+          echo "PSL1GHT=$PSL1GHT" >> "$GITHUB_ENV"
+          echo "Verified PSL1GHT rules and DualShock pad header at $PSL1GHT"
 
       - name: Verify compiler tools
         run: |
@@ -52,13 +60,12 @@ jobs:
           ppu-gcc --version
           command -v ppu-ld
           ppu-ld --version
-          test -d "$PS3DEV"
-          echo "PS3DEV toolchain was downloaded and compiler commands are available."
 
-      - name: Cross-compile desktop shell core
+      - name: Cross-compile desktop and controller modules
         run: |
           set -euo pipefail
           mkdir -p build
-          ppu-gcc -std=c99 -Wall -Wextra -Werror -O2 -c src/desktop/desktop_state.c -o build/desktop_state.o
-          file build/desktop_state.o
-          echo "Desktop shell core compiled successfully for the PS3 PPU target."
+          ppu-gcc -std=c99 -Wall -Wextra -Werror -O2 -I src/desktop -c src/desktop/desktop_state.c -o build/desktop_state.o
+          ppu-gcc -std=c99 -Wall -Wextra -Werror -O2 -I src/desktop -I "$PSL1GHT/ppu/include" -c src/desktop/ps3_pad_probe.c -o build/ps3_pad_probe.o
+          file build/desktop_state.o build/ps3_pad_probe.o
+          echo "Desktop state and verified PSL1GHT pad input modules compiled for PPU."
