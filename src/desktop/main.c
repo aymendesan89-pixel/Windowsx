@@ -50,6 +50,8 @@ int main(void) {
                     if (ioPadGetData(i, &data) == 0 && data.len) {
                         if (data.BTN_UP) wx_desktop_handle_key(&state, WX_KEY_UP);
                         else if (data.BTN_DOWN) wx_desktop_handle_key(&state, WX_KEY_DOWN);
+                        else if (data.BTN_LEFT) wx_desktop_handle_key(&state, WX_KEY_LEFT);
+                        else if (data.BTN_RIGHT) wx_desktop_handle_key(&state, WX_KEY_RIGHT);
                         else if (data.BTN_START) wx_desktop_handle_key(&state, WX_KEY_START);
                         else if (data.BTN_CIRCLE) wx_desktop_handle_key(&state, WX_KEY_CANCEL);
                         else if (data.BTN_CROSS) wx_desktop_handle_key(&state, WX_KEY_CONFIRM);
