@@ -10,3 +10,9 @@ void wx_fm_refresh(WxFileManager*f){DIR*d;struct dirent*e;struct stat st;char fu
 void wx_fm_move(WxFileManager*f,int dir){if(!f||!f->count)return;if(dir<0)f->selected=(f->selected+f->count-1)%f->count;else f->selected=(f->selected+1)%f->count;}
 void wx_fm_enter(WxFileManager*f){char next[256];DIR*d;if(!f||f->selected>=f->count)return;if(f->device_mode){strncpy(next,f->entries[f->selected].name,sizeof(next)-1);next[sizeof(next)-1]=0;d=opendir(next);if(!d){strcpy(f->message,"DEVICE NOT READY");return;}closedir(d);strncpy(f->path,next,sizeof(f->path)-1);f->path[sizeof(f->path)-1]=0;f->device_mode=0;wx_fm_refresh(f);return;}if(!f->entries[f->selected].is_dir){strcpy(f->message,"FILE PREVIEW NOT AVAILABLE YET");return;}if(snprintf(next,sizeof(next),"%s/%s",f->path,f->entries[f->selected].name)>=(int)sizeof(next))return;d=opendir(next);if(!d){strcpy(f->message,"CANNOT OPEN FOLDER");return;}closedir(d);strncpy(f->path,next,sizeof(f->path)-1);f->path[sizeof(f->path)-1]=0;wx_fm_refresh(f);}
 void wx_fm_parent(WxFileManager*f){char*s;if(!f||f->device_mode)return;s=strrchr(f->path,'/');if(!s||s==f->path){f->device_mode=1;strcpy(f->path,"DEVICES");}else *s=0;wx_fm_refresh(f);}
+
+int wx_fm_selected_file_path(WxFileManager*f,char*out,unsigned int size){
+ int n;if(!f||!out||!size||f->device_mode||f->selected>=f->count||f->entries[f->selected].is_dir)return 0;
+ n=snprintf(out,size,"%s/%s",f->path,f->entries[f->selected].name);
+ return n>=0&&(unsigned int)n<size;
+}
