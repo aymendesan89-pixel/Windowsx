@@ -43,6 +43,6 @@ This is a homebrew application running inside the PS3 GameOS environment, not a 
 
 ## Build status
 
-The repository currently contains the project specification only. No executable, SELF, or PKG has been built or tested yet.
+The repository contains the project specification and an automated PS3DEV toolchain verification workflow. Run it from **Actions → PS3 SDK toolchain check → Run workflow**. This checks that the official toolchain package can be downloaded and that the PPU compiler/linker are available; it does **not** compile the desktop application. No executable, SELF, or PKG has been built or tested yet.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the initial technical plan.
