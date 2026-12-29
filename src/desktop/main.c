@@ -40,6 +40,7 @@ int main(void) {
     WxDesktopState state;
     padInfo info;
     padData data;
+    padData previous;
     if (!host) return 1;
     wx_desktop_init(&state);
     wx_fm_init(&wx_file_manager);
@@ -48,6 +49,7 @@ int main(void) {
     ioPadInit(7);
     sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0, wx_exit_callback, 0);
     memset(&data, 0, sizeof(data));
+    memset(&previous, 0, sizeof(previous));
     while (wx_running && state.running) {
         sysUtilCheckCallback();
         if (ioPadGetInfo(&info) == 0) {
@@ -57,31 +59,32 @@ int main(void) {
                     memset(&data, 0, sizeof(data));
                     if (ioPadGetData(i, &data) == 0 && data.len) {
                         if (state.screen == WX_SCREEN_TEXT_EDITOR) {
-                            if (data.BTN_UP) wx_editor_move(&wx_editor, 0, -1);
-                            else if (data.BTN_DOWN) wx_editor_move(&wx_editor, 0, 1);
-                            else if (data.BTN_LEFT) wx_editor_move(&wx_editor, -1, 0);
-                            else if (data.BTN_RIGHT) wx_editor_move(&wx_editor, 1, 0);
-                            else if (data.BTN_CROSS) wx_editor_type(&wx_editor);
-                            else if (data.BTN_SQUARE) wx_editor_backspace(&wx_editor);
-                            else if (data.BTN_TRIANGLE) wx_editor_save(&wx_editor);
-                            else if (data.BTN_CIRCLE) wx_desktop_handle_key(&state, WX_KEY_CANCEL);
+                            if ((data.BTN_UP && !previous.BTN_UP)) wx_editor_move(&wx_editor, 0, -1);
+                            else if ((data.BTN_DOWN && !previous.BTN_DOWN)) wx_editor_move(&wx_editor, 0, 1);
+                            else if ((data.BTN_LEFT && !previous.BTN_LEFT)) wx_editor_move(&wx_editor, -1, 0);
+                            else if ((data.BTN_RIGHT && !previous.BTN_RIGHT)) wx_editor_move(&wx_editor, 1, 0);
+                            else if ((data.BTN_CROSS && !previous.BTN_CROSS)) wx_editor_type(&wx_editor);
+                            else if ((data.BTN_SQUARE && !previous.BTN_SQUARE)) wx_editor_backspace(&wx_editor);
+                            else if ((data.BTN_TRIANGLE && !previous.BTN_TRIANGLE)) wx_editor_save(&wx_editor);
+                            else if ((data.BTN_CIRCLE && !previous.BTN_CIRCLE)) wx_desktop_handle_key(&state, WX_KEY_CANCEL);
                         } else if (state.screen == WX_SCREEN_FILE_MANAGER) {
-                            if (data.BTN_UP) wx_fm_move(&wx_file_manager, -1);
-                            else if (data.BTN_DOWN) wx_fm_move(&wx_file_manager, 1);
-                            else if (data.BTN_CROSS) {
+                            if ((data.BTN_UP && !previous.BTN_UP)) wx_fm_move(&wx_file_manager, -1);
+                            else if ((data.BTN_DOWN && !previous.BTN_DOWN)) wx_fm_move(&wx_file_manager, 1);
+                            else if ((data.BTN_CROSS && !previous.BTN_CROSS)) {
                                 char selected_path[512];
                                 if (wx_file_manager.count && wx_file_manager.selected < wx_file_manager.count && wx_file_manager.entries[wx_file_manager.selected].is_dir) wx_fm_enter(&wx_file_manager);
                                 else if (wx_fm_selected_file_path(&wx_file_manager, selected_path, sizeof(selected_path)) && wx_editor_open(&wx_editor, selected_path)) state.screen = WX_SCREEN_TEXT_EDITOR;
                             }
-                            else if (data.BTN_CIRCLE) wx_fm_parent(&wx_file_manager);
-                            else if (data.BTN_START) wx_desktop_handle_key(&state, WX_KEY_START);
-                        } else if (data.BTN_UP) wx_desktop_handle_key(&state, WX_KEY_UP);
-                        else if (data.BTN_DOWN) wx_desktop_handle_key(&state, WX_KEY_DOWN);
-                        else if (data.BTN_LEFT) wx_desktop_handle_key(&state, WX_KEY_LEFT);
-                        else if (data.BTN_RIGHT) wx_desktop_handle_key(&state, WX_KEY_RIGHT);
-                        else if (data.BTN_START) wx_desktop_handle_key(&state, WX_KEY_START);
-                        else if (data.BTN_CIRCLE) wx_desktop_handle_key(&state, WX_KEY_CANCEL);
-                        else if (data.BTN_CROSS) wx_desktop_handle_key(&state, WX_KEY_CONFIRM);
+                            else if ((data.BTN_CIRCLE && !previous.BTN_CIRCLE)) wx_fm_parent(&wx_file_manager);
+                            else if ((data.BTN_START && !previous.BTN_START)) wx_desktop_handle_key(&state, WX_KEY_START);
+                        } else if ((data.BTN_UP && !previous.BTN_UP)) wx_desktop_handle_key(&state, WX_KEY_UP);
+                        else if ((data.BTN_DOWN && !previous.BTN_DOWN)) wx_desktop_handle_key(&state, WX_KEY_DOWN);
+                        else if ((data.BTN_LEFT && !previous.BTN_LEFT)) wx_desktop_handle_key(&state, WX_KEY_LEFT);
+                        else if ((data.BTN_RIGHT && !previous.BTN_RIGHT)) wx_desktop_handle_key(&state, WX_KEY_RIGHT);
+                        else if ((data.BTN_START && !previous.BTN_START)) wx_desktop_handle_key(&state, WX_KEY_START);
+                        else if ((data.BTN_CIRCLE && !previous.BTN_CIRCLE)) wx_desktop_handle_key(&state, WX_KEY_CANCEL);
+                        else if ((data.BTN_CROSS && !previous.BTN_CROSS)) wx_desktop_handle_key(&state, WX_KEY_CONFIRM);
+                        previous = data;
                     }
                     break;
                 }
