@@ -1,7 +1,6 @@
 #include "text_editor.h"
 #include <stdio.h>
 #include <string.h>
-#include <remove.h>
 static const char keys[]="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,!?-";
 #define WX_KEY_COLUMNS 8
 void wx_editor_init(WxTextEditor*e){if(!e)return;memset(e,0,sizeof(*e));strcpy(e->status,"CROSS TYPE  SQUARE DELETE  TRIANGLE SAVE");strcpy(e->filename,"/dev_hdd0/WINDOWSX_NOTE.TXT");}
