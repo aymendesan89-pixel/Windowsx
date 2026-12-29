@@ -1,0 +1,15 @@
+#ifndef WINDOWSX_FILE_MANAGER_H
+#define WINDOWSX_FILE_MANAGER_H
+#define WX_FM_MAX_ENTRIES 48
+#define WX_FM_NAME 96
+typedef struct { char name[WX_FM_NAME]; int is_dir; } WxFmEntry;
+typedef struct {
+ char path[256]; WxFmEntry entries[WX_FM_MAX_ENTRIES];
+ unsigned int count, selected; int device_mode; char message[80];
+} WxFileManager;
+void wx_fm_init(WxFileManager *fm);
+void wx_fm_refresh(WxFileManager *fm);
+void wx_fm_move(WxFileManager *fm,int direction);
+void wx_fm_enter(WxFileManager *fm);
+void wx_fm_parent(WxFileManager *fm);
+#endif
