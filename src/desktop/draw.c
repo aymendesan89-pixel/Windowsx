@@ -62,3 +62,18 @@ void wx_draw_file_manager(u32*p,u32 w,u32 h,const WxFileManager*f){
  text(p,w,h,85,(int)h-90,f->message,0xFF31506B,2);
  text(p,w,h,85,(int)h-62,"UP DOWN SELECT X OPEN O BACK",0xFF31506B,1);
 }
+
+void wx_draw_text_editor(u32*p,u32 w,u32 h,const WxTextEditor*e){
+ static const char keys[]="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,!?-";
+ unsigned int i;int x,y,line=0,col=0;char chunk[64];
+ if(!p||!e)return;
+ rect(p,w,h,48,32,(int)w-96,(int)h-64,0xFFF1F4F8);
+ rect(p,w,h,48,32,(int)w-96,48,0xFF244E75);
+ text(p,w,h,70,49,"TEXT EDITOR",0xFFFFFFFF,2);
+ rect(p,w,h,72,100,(int)w-144,235,0xFFFFFFFF);
+ for(i=0;i<e->length&&line<7;i++){char ch=e->buffer[i];if(ch=='\n'||col>=62){chunk[col]=0;text(p,w,h,88,116+line*28,chunk,0xFF20364C,2);line++;col=0;if(ch=='\n')continue;}if(ch!='\n')chunk[col++]=ch;}
+ if(col&&line<8){chunk[col]=0;text(p,w,h,88,116+line*28,chunk,0xFF20364C,2);}
+ for(i=0;i<sizeof(keys)-1;i++){x=82+(int)(i%8)*82;y=365+(int)(i/8)*48;if(i==e->key_selection)rect(p,w,h,x-8,y-6,68,38,0xFF78A9D1);{char one[2]={keys[i],0};text(p,w,h,x,y,one,0xFF20364C,2);}}
+ text(p,w,h,78,(int)h-100,e->status,0xFF31506B,1);
+ text(p,w,h,78,(int)h-72,"ARROWS MOVE X TYPE SQUARE DELETE TRIANGLE SAVE",0xFF31506B,1);
+}
