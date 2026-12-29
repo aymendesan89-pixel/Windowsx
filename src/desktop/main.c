@@ -8,6 +8,7 @@
 #include <rsx/rsx.h>
 #include "desktop_state.h"
 #include "rsxutil.h"
+#include "draw.h"
 
 SYS_PROCESS_PARAM(1001, 0x100000);
 static volatile int wx_running = 1;
@@ -16,17 +17,13 @@ static void wx_exit_callback(u64 status, u64 param, void *userdata) {
     if (status == SYSUTIL_EXIT_GAME) wx_running = 0;
 }
 static void wx_render(const WxDesktopState *state) {
-    /* First native RSX frame: a calm desktop canvas. */
-    u32 color = 0x17243A;
-    if (state->screen == WX_SCREEN_START_MENU) color = 0x203653;
-    if (state->selected_item == 1) color = 0x183047;
-    if (state->selected_item == 2) color = 0x1C3048;
-    if (state->selected_item == 3) color = 0x20344B;
-    if (state->selected_item == 4) color = 0x24384F;
-    rsxSetClearColor(wx_context, color);
-    rsxSetClearDepthStencil(wx_context, 0xffff);
-    rsxClearSurface(wx_context, GCM_CLEAR_R | GCM_CLEAR_G | GCM_CLEAR_B |
-                               GCM_CLEAR_A | GCM_CLEAR_S | GCM_CLEAR_Z);
+    u32 *pixels = wx_video_framebuffer();
+    if (state->screen == WX_SCREEN_DESKTOP || state->screen == WX_SCREEN_START_MENU) {
+        wx_draw_desktop(pixels, wx_width, wx_height, state->desktop_selection,
+                        state->screen == WX_SCREEN_START_MENU);
+    } else {
+        wx_draw_app(pixels, wx_width, wx_height, wx_desktop_screen_title(state->screen));
+    }
     wx_video_flip();
 }
 int main(void) {
