@@ -12,7 +12,10 @@ void wx_fm_enter(WxFileManager*f){char next[256];DIR*d;if(!f||f->selected>=f->co
 void wx_fm_parent(WxFileManager*f){char*s;if(!f||f->device_mode)return;s=strrchr(f->path,'/');if(!s||s==f->path){f->device_mode=1;strcpy(f->path,"DEVICES");}else *s=0;wx_fm_refresh(f);}
 
 int wx_fm_selected_file_path(WxFileManager*f,char*out,unsigned int size){
- int n;if(!f||!out||!size||f->device_mode||f->selected>=f->count||f->entries[f->selected].is_dir)return 0;
- n=snprintf(out,size,"%s/%s",f->path,f->entries[f->selected].name);
+ int n;const char*name;const char*dot;
+ if(!f||!out||!size||f->device_mode||f->selected>=f->count||f->entries[f->selected].is_dir)return 0;
+ name=f->entries[f->selected].name;dot=strrchr(name,'.');
+ if(!dot|| (strcmp(dot,".txt")&&strcmp(dot,".TXT")&&strcmp(dot,".log")&&strcmp(dot,".LOG")&&strcmp(dot,".ini")&&strcmp(dot,".INI")&&strcmp(dot,".cfg")&&strcmp(dot,".CFG")&&strcmp(dot,".md")&&strcmp(dot,".MD"))){strcpy(f->message,"TEXT FILES ONLY: TXT LOG INI CFG MD");return 0;}
+ n=snprintf(out,size,"%s/%s",f->path,name);
  return n>=0&&(unsigned int)n<size;
 }
