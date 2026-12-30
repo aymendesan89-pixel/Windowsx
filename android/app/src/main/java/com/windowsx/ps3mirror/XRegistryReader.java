@@ -89,7 +89,9 @@ final class XRegistryReader {
             if (mac.length != 6 || id.length != 16 || key.length != 16) continue;
             if (!hasNonZero(id) || !hasNonZero(key)) continue;
 
-            String nick = new String(nickname, StandardCharsets.UTF_8).replace("\u0000", "").trim();
+            int nickLength = 0;
+            while (nickLength < nickname.length && nickname[nickLength] != 0) nickLength++;
+            String nick = new String(nickname, 0, nickLength, StandardCharsets.UTF_8).trim();
             protect(context, nick, mac, id, key);
             return "Found an existing Remote Play registration (slot " + slot + "). Credentials encrypted and saved only in this app. No PS3 data was changed.";
         }
