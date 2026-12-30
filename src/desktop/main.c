@@ -76,7 +76,7 @@ int main(void) {
                             else if ((data.BTN_RIGHT && !previous.BTN_RIGHT)) wx_editor_move(&wx_editor, 1, 0);
                             else if ((data.BTN_CROSS && !previous.BTN_CROSS)) wx_editor_type(&wx_editor);
                             else if ((data.BTN_SQUARE && !previous.BTN_SQUARE)) wx_editor_backspace(&wx_editor);
-                            else if ((data.BTN_TRIANGLE && !previous.BTN_TRIANGLE)) wx_editor_save(&wx_editor);
+                            else if ((data.BTN_TRIANGLE && !previous.BTN_TRIANGLE)) { if (wx_editor_save(&wx_editor) && wx_editor.rename_mode) wx_fm_refresh(&wx_file_manager); }
                             else if ((data.BTN_CIRCLE && !previous.BTN_CIRCLE)) wx_desktop_handle_key(&state, WX_KEY_CANCEL);
                         } else if (state.screen == WX_SCREEN_FILE_MANAGER) {
                             if ((data.BTN_UP && !previous.BTN_UP)) wx_fm_move(&wx_file_manager, -1);
@@ -92,6 +92,13 @@ int main(void) {
                             else if ((data.BTN_L1 && !previous.BTN_L1)) { if (wx_file_manager.trash_armed) wx_fm_trash_confirm(&wx_file_manager); else wx_fm_trash_selected(&wx_file_manager); }
                             else if ((data.BTN_R1 && !previous.BTN_R1)) wx_fm_restore_selected(&wx_file_manager);
                             else if ((data.BTN_R2 && !previous.BTN_R2)) wx_fm_create_folder(&wx_file_manager);
+                            else if ((data.BTN_L2 && !previous.BTN_L2)) {
+                                char rename_path[512];
+                                if (!wx_file_manager.device_mode && wx_file_manager.count && wx_file_manager.selected < wx_file_manager.count &&
+                                    snprintf(rename_path, sizeof(rename_path), "%s/%s", wx_file_manager.path, wx_file_manager.entries[wx_file_manager.selected].name) < (int)sizeof(rename_path) &&
+                                    wx_editor_begin_rename(&wx_editor, rename_path, wx_file_manager.entries[wx_file_manager.selected].name)) state.screen = WX_SCREEN_TEXT_EDITOR;
+                                else strcpy(wx_file_manager.message, "SELECT ITEM IN A FOLDER TO RENAME");
+                            }
                             else if ((data.BTN_START && !previous.BTN_START)) wx_desktop_handle_key(&state, WX_KEY_START);
                         } else if (state.screen == WX_SCREEN_MEDIA_CENTER) {
                             if ((data.BTN_UP && !previous.BTN_UP)) wx_media_move(&wx_media, -1);
