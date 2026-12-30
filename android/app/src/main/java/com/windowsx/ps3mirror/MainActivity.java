@@ -28,6 +28,13 @@ public class MainActivity extends Activity {
     private TextView status;
     private ImageView screen;
     private Thread worker;
+    private int nativePackets;
+
+    private static native boolean nativeStart(String host, String nickname, byte[] mac, byte[] id, byte[] key);
+    private static native String nativeStatus();
+    private static native void nativeStop();
+
+    static { System.loadLibrary("premo"); }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -68,6 +75,19 @@ public class MainActivity extends Activity {
         root.addView(backup);
         backup.setOnClickListener(v -> downloadRegistry());
 
+        Button connect = new Button(this);
+        connect.setText("START PREMO REMOTE PLAY");
+        root.addView(connect);
+        connect.setOnClickListener(v -> startPremo());
+
+        Button stop = new Button(this);
+        stop.setText("STOP REMOTE PLAY");
+        root.addView(stop);
+        stop.setOnClickListener(v -> {
+            try { nativeStop(); setStatus("Remote Play stopped."); }
+            catch (Throwable e) { setStatus("Could not stop PREMO: " + e.getClass().getSimpleName()); }
+        });
+
         status = new TextView(this);
         status.setTextColor(0xFFFFFFFF);
         status.setText("Connect the PS3 and phone to the same local network. Enable the PS3 FTP server first.");
@@ -103,6 +123,37 @@ public class MainActivity extends Activity {
         if (worker != null) worker.interrupt();
         worker = new Thread(task, name);
         worker.start();
+    }
+
+    private void startPremo() {
+        final String ip = host.getText().toString().trim();
+        if (ip.isEmpty() || ip.contains(" ") || ip.contains("/")) {
+            setStatus("Enter a valid PS3 IP address.");
+            return;
+        }
+        startWorker(() -> {
+            try {
+                XRegistryReader.Credentials c = XRegistryReader.loadCredentials(this);
+                boolean started = nativeStart(ip, c.nickname, c.mac, c.id, c.key);
+                java.util.Arrays.fill(c.mac, (byte) 0);
+                java.util.Arrays.fill(c.id, (byte) 0);
+                java.util.Arrays.fill(c.key, (byte) 0);
+                if (!started) throw new Exception("PREMO could not start. Check PS3 Remote Play standby and registration.");
+                nativePackets = 0;
+                setStatus("PREMO session starting. Waiting for PS3 packets; video decoding is not connected yet.");
+            } catch (Throwable e) {
+                setStatus("PREMO start failed: " + safeMessage(e instanceof Exception ? (Exception)e : new Exception(e)));
+            }
+        }, "premo-start");
+    }
+
+    public void onNativePacket(int kind, int magic, long clock, byte[] data) {
+        if (data == null || data.length == 0) return;
+        nativePackets++;
+        if ((nativePackets % 30) == 1) {
+            final int count = nativePackets;
+            runOnUiThread(() -> status.setText("PREMO packets received: " + count + ". Video decoder/display integration is the next step."));
+        }
     }
 
     private void testRemotePlayPort() {
