@@ -3,7 +3,6 @@ ifeq ($(strip $(PSL1GHT)),)
 $(error "Please set PSL1GHT in your environment. export PSL1GHT=<path>")
 endif
 include $(PSL1GHT)/ppu_rules
-
 TARGET := WINDOWSX
 BUILD := build
 SOURCES := .
@@ -13,7 +12,7 @@ APPID := WX0000001
 CONTENTID := UP0001-$(APPID)_00-0000000000000000
 CFLAGS = -O2 -Wall -Wextra -mcpu=cell $(MACHDEP) $(INCLUDE)
 LDFLAGS = $(MACHDEP) -Wl,-Map,$(notdir $@).map
-LIBS := -lrsx -lgcm_sys -lio -lsysutil -lrt -llv2 -lm
+LIBS := -lnet -lrsx -lgcm_sys -lio -lsysutil -lrt -llv2 -lm
 LIBDIRS :=
 ifneq ($(BUILD),$(notdir $(CURDIR)))
 export OUTPUT := $(CURDIR)/$(TARGET)
