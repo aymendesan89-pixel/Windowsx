@@ -8,17 +8,14 @@ import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import java.net.DatagramPacket;
-import java.net.DatagramSocket;
-import java.net.InetAddress;
-import java.nio.charset.StandardCharsets;
-import java.util.Locale;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 
 public class MainActivity extends Activity {
     private EditText host;
     private TextView status;
     private ImageView screen;
-    private Thread discoveryThread;
+    private Thread testThread;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -36,18 +33,19 @@ public class MainActivity extends Activity {
 
         host = new EditText(this);
         host.setSingleLine(true);
-        host.setHint("PS3 IP address (or find automatically)");
+        host.setInputType( android.text.InputType.TYPE_CLASS_TEXT);
+        host.setHint("PS3 IP address");
         host.setTextColor(0xFFFFFFFF);
         host.setHintTextColor(0xFF9AA8B5);
         root.addView(host);
 
-        Button discover = new Button(this);
-        discover.setText("FIND PS3 ON WI-FI");
-        root.addView(discover);
+        Button test = new Button(this);
+        test.setText("TEST PS3 REMOTE PLAY CONNECTION");
+        root.addView(test);
 
         status = new TextView(this);
         status.setTextColor(0xFFFFFFFF);
-        status.setText("Connect the phone and PS3 to the same Wi-Fi network, then search.");
+        status.setText("Enter the PS3 IP address. Connect both devices to the same Wi-Fi network.");
         root.addView(status);
 
         screen = new ImageView(this);
@@ -60,77 +58,39 @@ public class MainActivity extends Activity {
         root.addView(screen, imageParams);
         setContentView(root);
 
-        discover.setOnClickListener(v -> discoverPs3());
+        test.setOnClickListener(v -> testRemotePlayPort());
     }
 
-    private void discoverPs3() {
-        if (discoveryThread != null && discoveryThread.isAlive()) {
-            discoveryThread.interrupt();
+    private void testRemotePlayPort() {
+        final String ip = host.getText().toString().trim();
+        if (ip.isEmpty() || ip.contains(" ") || ip.contains("/")) {
+            status.setText("Enter a valid PS3 IP address.");
+            return;
         }
-        status.setText("Searching for PS3 Remote Play on the local network...");
-        discoveryThread = new Thread(() -> {
-            try (DatagramSocket socket = new DatagramSocket()) {
-                socket.setBroadcast(true);
-                socket.setSoTimeout(3500);
-                byte[] request = new byte[] {'S', 'R', 'C', 'H'};
-                DatagramPacket search = new DatagramPacket(
-                        request, request.length,
-                        InetAddress.getByName("255.255.255.255"), 9293);
-                socket.send(search);
-
-                long deadline = System.currentTimeMillis() + 3500;
-                byte[] buffer = new byte[512];
-                while (!Thread.currentThread().isInterrupted()
-                        && System.currentTimeMillis() < deadline) {
-                    DatagramPacket response = new DatagramPacket(buffer, buffer.length);
-                    try {
-                        socket.receive(response);
-                    } catch (java.net.SocketTimeoutException timeout) {
-                        break;
-                    }
-                    if (response.getLength() < 16) continue;
-                    byte[] data = response.getData();
-                    if (data[0] != 'R' || data[1] != 'E'
-                            || data[2] != 'S' || data[3] != 'P') continue;
-
-                    String ip = response.getAddress().getHostAddress();
-                    StringBuilder mac = new StringBuilder();
-                    for (int i = 10; i < 16; i++) {
-                        if (i > 10) mac.append(':');
-                        mac.append(String.format(Locale.US, "%02X", data[i] & 0xFF));
-                    }
-                    String nickname = "";
-                    if (response.getLength() > 16) {
-                        int length = Math.min(128, response.getLength() - 16);
-                        int textLength = 0;
-                        while (textLength < length && data[16 + textLength] != 0) textLength++;
-                        nickname = new String(data, 16, textLength, StandardCharsets.US_ASCII).trim();
-                    }
-                    final String foundIp = ip;
-                    final String foundName = nickname;
-                    final String foundMac = mac.toString();
-                    runOnUiThread(() -> {
-                        host.setText(foundIp);
-                        String label = foundName.isEmpty() ? "PS3" : foundName;
-                        status.setText("PS3 found: " + label + "\\nIP: " + foundIp
-                                + "\\nMAC: " + foundMac
-                                + "\\nDiscovery succeeded. Native video session is the next stage.");
-                    });
-                    return;
-                }
+        if (testThread != null) testThread.interrupt();
+        status.setText("Checking the PS3 Remote Play service on TCP port 9293...");
+        testThread = new Thread(() -> {
+            try (Socket socket = new Socket()) {
+                socket.connect(new InetSocketAddress(ip, 9293), 4000);
                 runOnUiThread(() -> status.setText(
-                        "No PS3 discovery response. Check same Wi-Fi and that Remote Play is enabled. "
-                        + "This test only searches; it does not start video yet."));
+                        "TCP port 9293 is reachable on " + ip
+                        + ". This confirms network access only; registration, PREMO authentication, "
+                        + "and video decoding are not implemented yet."));
             } catch (Exception e) {
-                final String message = e.getMessage() == null ? "Network error" : e.getMessage();
-                runOnUiThread(() -> status.setText("Discovery error: " + message));
+                String reason = e instanceof java.net.SocketTimeoutException
+                        ? "Connection timed out"
+                        : (e.getMessage() == null ? "Connection failed" : e.getMessage());
+                final String message = reason;
+                runOnUiThread(() -> status.setText(
+                        "Could not reach PS3 Remote Play on TCP 9293: " + message
+                        + ". Check the IP, same Wi-Fi, and that Remote Play is enabled."));
             }
-        }, "ps3-remote-play-discovery");
-        discoveryThread.start();
+        }, "ps3-remote-play-port-test");
+        testThread.start();
     }
 
     @Override protected void onDestroy() {
-        if (discoveryThread != null) discoveryThread.interrupt();
+        if (testThread != null) testThread.interrupt();
         super.onDestroy();
     }
 }
