@@ -117,7 +117,13 @@ public class MainActivity extends Activity {
                 stream = (HttpURLConnection) new URL("http://" + ip + ":8765/stream.mjpg").openConnection();
                 stream.setConnectTimeout(5000);
                 stream.setReadTimeout(15000);
-                if (stream.getResponseCode() != 200) throw new Exception("Video endpoint unavailable");
+                int streamCode = stream.getResponseCode();
+                if (streamCode != 200) {
+                    if (streamCode == 503) {
+                        throw new Exception("Paired successfully, but the PS3 has no video-frame source yet (HTTP 503).");
+                    }
+                    throw new Exception("Stream request failed (HTTP " + streamCode + ").");
+                }
                 try (InputStream in = new BufferedInputStream(stream.getInputStream())) {
                     while (running) {
                         Bitmap frame = readJpeg(in);
