@@ -28,7 +28,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
-    private EditText host, ftpUser, ftpPassword;
+    private EditText host, ftpUser, ftpPassword, registrationCode;
     private TextView status;
     private ImageView screen;
     private Thread worker;
@@ -61,6 +61,24 @@ public class MainActivity extends Activity {
 
         host = field("PS3 IP address", InputType.TYPE_CLASS_TEXT);
         root.addView(host);
+
+        TextView pairingTitle = new TextView(this);
+        pairingTitle.setText("PS3 DEVICE REGISTRATION");
+        pairingTitle.setTextColor(0xFF64D8CB);
+        pairingTitle.setTextSize(16);
+        pairingTitle.setPadding(0, 12, 0, 2);
+        root.addView(pairingTitle);
+
+        registrationCode = field("8-digit registration code", InputType.TYPE_CLASS_NUMBER);
+        registrationCode.setFilters(new android.text.InputFilter[] {
+                new android.text.InputFilter.LengthFilter(8)
+        });
+        root.addView(registrationCode);
+
+        Button verifyCode = new Button(this);
+        verifyCode.setText("CHECK REGISTRATION CODE");
+        root.addView(verifyCode);
+        verifyCode.setOnClickListener(v -> checkRegistrationCode());
 
         Button test = new Button(this);
         test.setText("TEST REMOTE PLAY PORT 9293");
@@ -190,6 +208,19 @@ public class MainActivity extends Activity {
             if (framePolling) frameHandler.postDelayed(this, 33);
         }
     };
+
+    private void checkRegistrationCode() {
+        String code = registrationCode.getText().toString().trim();
+        if (!code.matches("[0-9]{8}")) {
+            setStatus("Enter all 8 digits shown by the PS3.");
+            return;
+        }
+        // The PS3 registration handshake is not implemented yet. Never pretend
+        // that validating the format registers this Android device.
+        registrationCode.setText("");
+        setStatus("The 8-digit code format is valid. It was cleared and not saved. " +
+                "PS3 device registration is not implemented yet; no request was sent to the console.");
+    }
 
     private void testRemotePlayPort() {
         final String ip = host.getText().toString().trim();
