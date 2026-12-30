@@ -6,8 +6,6 @@ import android.security.keystore.KeyProperties;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.HashMap;
@@ -15,7 +13,6 @@ import java.util.Map;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
-import javax.crypto.spec.GCMParameterSpec;
 
 /** Strict, read-only xRegistry parser. Secrets are encrypted before being stored locally. */
 final class XRegistryReader {
@@ -26,10 +23,8 @@ final class XRegistryReader {
     private XRegistryReader() {}
 
     static String inspectAndProtect(Context context, byte[] b) throws Exception {
-        if (b == null || b.length != 0x40000) throw new Exception("Registry size is not 0x40000.");
+        if (b == null || b.length < 0x10000 || b.length > 1024 * 1024) throw new Exception("Unexpected xRegistry size.");
         for (int i = 0; i < 4; i++) if (b[i] != MAGIC[i]) throw new Exception("Invalid xRegistry header.");
-        if (b[12] != MAGIC[0] || b[13] != MAGIC[1] || b[14] != MAGIC[2] || b[15] != MAGIC[3])
-            throw new Exception("Invalid xRegistry closing header.");
 
         Map<Integer, String> keys = new HashMap<>();
         int p = 0x10;
@@ -60,14 +55,22 @@ final class XRegistryReader {
         }
 
         Map<String, byte[]> values = new HashMap<>();
+        ByteArrayOutputStream roundTrip = new ByteArrayOutputStream();
         p = valueStart;
         int entries = 0;
         while (!matches(b, p, TERM)) {
             if (p + 10 > b.length) throw new Exception("Value table is truncated.");
             int flags = u16(b, p);
             int keyOffset = u16(b, p + 2);
+            int unknown = u16(b, p + 4);
             int len = u16(b, p + 6);
-            if (len < 0 || p + 10 + len > b.length) throw new Exception("Invalid value length.");
+            int type = b[p + 8] & 0xFF;
+            if (p + 10 + len > b.length) throw new Exception("Invalid value length.");
+            roundTrip.write((flags >>> 8) & 255); roundTrip.write(flags & 255);
+            roundTrip.write((keyOffset >>> 8) & 255); roundTrip.write(keyOffset & 255);
+            roundTrip.write((unknown >>> 8) & 255); roundTrip.write(unknown & 255);
+            roundTrip.write((len >>> 8) & 255); roundTrip.write(len & 255);
+            roundTrip.write(type); roundTrip.write(b, p + 9, len + 1);
             String name = keys.get(keyOffset);
             if (name != null && flags != 0x7A) {
                 byte[] value = new byte[len];
@@ -77,6 +80,10 @@ final class XRegistryReader {
             p += 10 + len;
             if (++entries > 20000) throw new Exception("Value table entry limit exceeded.");
         }
+        byte[] rebuilt = roundTrip.toByteArray();
+        if (rebuilt.length != p - valueStart) throw new Exception("Value table round-trip length mismatch.");
+        for (int i = 0; i < rebuilt.length; i++) if (rebuilt[i] != b[valueStart + i])
+            throw new Exception("Value table round-trip check failed.");
 
         for (int slot = 1; slot <= 8; slot++) {
             String base = String.format(java.util.Locale.ROOT, "/setting/premo/psp%02d/", slot);
