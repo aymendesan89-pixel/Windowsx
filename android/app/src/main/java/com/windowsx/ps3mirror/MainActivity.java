@@ -148,7 +148,7 @@ public class MainActivity extends Activity {
                 java.util.Arrays.fill(c.id, (byte) 0);
                 java.util.Arrays.fill(c.key, (byte) 0);
                 if (!started) throw new Exception("PREMO could not start. Check PS3 Remote Play standby and registration.");
-                runOnUiThread(() -> { setStatus("PREMO connected. Initializing video decoder..."); startFramePolling(); });
+                runOnUiThread(() -> { setStatus("PREMO client started. Waiting for the PS3 session and first video frame..."); startFramePolling(); });
             } catch (Throwable e) {
                 setStatus("PREMO start failed: " + safeMessage(e instanceof Exception ? (Exception)e : new Exception(e)));
             }
@@ -201,7 +201,7 @@ public class MainActivity extends Activity {
         startWorker(() -> {
             try (Socket socket = new Socket()) {
                 socket.connect(new InetSocketAddress(ip, 9293), 4000);
-                setStatus("TCP 9293 is reachable. This is only a network check; PREMO login and video are not implemented yet.");
+                setStatus("TCP 9293 is reachable. This confirms network access only; press START PREMO REMOTE PLAY to test registration and video.");
             } catch (Exception e) {
                 setStatus("Port 9293 check failed: " + safeMessage(e));
             }
