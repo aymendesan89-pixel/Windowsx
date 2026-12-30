@@ -2,28 +2,23 @@ package com.windowsx.ps3mirror;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import java.io.BufferedInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
-    private EditText host, code;
+    private EditText host;
     private TextView status;
     private ImageView screen;
-    private volatile boolean running = false;
-    private Thread streamThread;
+    private Thread discoveryThread;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -33,34 +28,26 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(0xFF101820);
 
         TextView title = new TextView(this);
-        title.setText("PS3 SCREEN MIRROR");
+        title.setText("WINDOWS X • PS3 REMOTE PLAY");
         title.setTextColor(0xFFFFFFFF);
-        title.setTextSize(23);
+        title.setTextSize(21);
         title.setGravity(Gravity.CENTER);
         root.addView(title);
 
         host = new EditText(this);
         host.setSingleLine(true);
-        host.setHint("PS3 IP address (example: 192.168.1.20)");
+        host.setHint("PS3 IP address (or find automatically)");
         host.setTextColor(0xFFFFFFFF);
         host.setHintTextColor(0xFF9AA8B5);
         root.addView(host);
 
-        code = new EditText(this);
-        code.setSingleLine(true);
-        code.setInputType(2);
-        code.setHint("6-digit pairing code");
-        code.setTextColor(0xFFFFFFFF);
-        code.setHintTextColor(0xFF9AA8B5);
-        root.addView(code);
-
-        Button connect = new Button(this);
-        connect.setText("PAIR AND VIEW");
-        root.addView(connect);
+        Button discover = new Button(this);
+        discover.setText("FIND PS3 ON WI-FI");
+        root.addView(discover);
 
         status = new TextView(this);
         status.setTextColor(0xFFFFFFFF);
-        status.setText("Enter the PS3 address and pairing code.");
+        status.setText("Connect the phone and PS3 to the same Wi-Fi network, then search.");
         root.addView(status);
 
         screen = new ImageView(this);
@@ -73,107 +60,76 @@ public class MainActivity extends Activity {
         root.addView(screen, imageParams);
         setContentView(root);
 
-        connect.setOnClickListener(v -> startPairing());
+        discover.setOnClickListener(v -> discoverPs3());
     }
 
-    private void startPairing() {
-        final String ip = host.getText().toString().trim();
-        final String pin = code.getText().toString().trim();
-        if (ip.isEmpty() || !pin.matches("[0-9]{6}")) {
-            status.setText("Enter a PS3 IP address and a 6-digit code.");
-            return;
+    private void discoverPs3() {
+        if (discoveryThread != null && discoveryThread.isAlive()) {
+            discoveryThread.interrupt();
         }
-        stopStream();
-        status.setText("Connecting to PS3...");
-        running = true;
-        streamThread = new Thread(() -> {
-            HttpURLConnection pair = null;
-            try {
-                URL pairUrl = new URL("http://" + ip + ":8765/pair");
-                pair = (HttpURLConnection) pairUrl.openConnection();
-                pair.setRequestMethod("POST");
-                pair.setConnectTimeout(5000);
-                pair.setReadTimeout(5000);
-                pair.setDoOutput(true);
-                pair.setRequestProperty("Content-Type", "application/json");
-                byte[] body = ("{\"code\":\"" + pin + "\"}").getBytes(StandardCharsets.UTF_8);
-                pair.setFixedLengthStreamingMode(body.length);
-                try (OutputStream out = pair.getOutputStream()) { out.write(body); }
-                int result = pair.getResponseCode();
-                if (result != 200) throw new Exception("Pairing rejected (HTTP " + result + ")");
-                runOnUiThread(() -> status.setText("Paired. Waiting for video stream..."));
-            } catch (Exception e) {
-                running = false;
-                final String msg = e.getMessage();
-                runOnUiThread(() -> status.setText("Connection unavailable: " + msg));
-                if (pair != null) pair.disconnect();
-                return;
-            } finally {
-                if (pair != null) pair.disconnect();
-            }
+        status.setText("Searching for PS3 Remote Play on the local network...");
+        discoveryThread = new Thread(() -> {
+            try (DatagramSocket socket = new DatagramSocket()) {
+                socket.setBroadcast(true);
+                socket.setSoTimeout(3500);
+                byte[] request = new byte[] {'S', 'R', 'C', 'H'};
+                DatagramPacket search = new DatagramPacket(
+                        request, request.length,
+                        InetAddress.getByName("255.255.255.255"), 9293);
+                socket.send(search);
 
-            HttpURLConnection stream = null;
-            try {
-                stream = (HttpURLConnection) new URL("http://" + ip + ":8765/stream.mjpg").openConnection();
-                stream.setConnectTimeout(5000);
-                stream.setReadTimeout(15000);
-                int streamCode = stream.getResponseCode();
-                if (streamCode != 200) {
-                    if (streamCode == 503) {
-                        throw new Exception("Paired successfully, but the PS3 has no video-frame source yet (HTTP 503).");
+                long deadline = System.currentTimeMillis() + 3500;
+                byte[] buffer = new byte[512];
+                while (!Thread.currentThread().isInterrupted()
+                        && System.currentTimeMillis() < deadline) {
+                    DatagramPacket response = new DatagramPacket(buffer, buffer.length);
+                    try {
+                        socket.receive(response);
+                    } catch (java.net.SocketTimeoutException timeout) {
+                        break;
                     }
-                    throw new Exception("Stream request failed (HTTP " + streamCode + ").");
-                }
-                try (InputStream in = new BufferedInputStream(stream.getInputStream())) {
-                    while (running) {
-                        Bitmap frame = readJpeg(in);
-                        if (frame == null) break;
-                        runOnUiThread(() -> screen.setImageBitmap(frame));
+                    if (response.getLength() < 16) continue;
+                    byte[] data = response.getData();
+                    if (data[0] != 'R' || data[1] != 'E'
+                            || data[2] != 'S' || data[3] != 'P') continue;
+
+                    String ip = response.getAddress().getHostAddress();
+                    StringBuilder mac = new StringBuilder();
+                    for (int i = 10; i < 16; i++) {
+                        if (i > 10) mac.append(':');
+                        mac.append(String.format(Locale.US, "%02X", data[i] & 0xFF));
                     }
+                    String nickname = "";
+                    if (response.getLength() > 16) {
+                        int length = Math.min(128, response.getLength() - 16);
+                        nickname = new String(data, 16, length, StandardCharsets.US_ASCII)
+                                .replace("\u0000", "").trim();
+                    }
+                    final String foundIp = ip;
+                    final String foundName = nickname;
+                    final String foundMac = mac.toString();
+                    runOnUiThread(() -> {
+                        host.setText(foundIp);
+                        String label = foundName.isEmpty() ? "PS3" : foundName;
+                        status.setText("PS3 found: " + label + "\\nIP: " + foundIp
+                                + "\\nMAC: " + foundMac
+                                + "\\nDiscovery succeeded. Native video session is the next stage.");
+                    });
+                    return;
                 }
+                runOnUiThread(() -> status.setText(
+                        "No PS3 discovery response. Check same Wi-Fi and that Remote Play is enabled. "
+                        + "This test only searches; it does not start video yet."));
             } catch (Exception e) {
-                final String msg = e.getMessage();
-                runOnUiThread(() -> status.setText("No live stream: " + msg));
-            } finally {
-                running = false;
-                if (stream != null) stream.disconnect();
+                final String message = e.getMessage() == null ? "Network error" : e.getMessage();
+                runOnUiThread(() -> status.setText("Discovery error: " + message));
             }
-        }, "ps3-mirror-stream");
-        streamThread.start();
-    }
-
-    // Reads concatenated JPEG frames (SOI ... EOI); suitable for the planned MJPEG endpoint.
-    private Bitmap readJpeg(InputStream in) throws Exception {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream(256 * 1024);
-        int previous = -1;
-        boolean started = false;
-        while (running) {
-            int current = in.read();
-            if (current < 0) return null;
-            if (!started) {
-                if (previous == 0xFF && current == 0xD8) {
-                    bytes.write(0xFF); bytes.write(0xD8); started = true;
-                }
-            } else {
-                bytes.write(current);
-                if (previous == 0xFF && current == 0xD9) {
-                    byte[] data = bytes.toByteArray();
-                    return BitmapFactory.decodeByteArray(data, 0, data.length);
-                }
-                if (bytes.size() > 4 * 1024 * 1024) throw new Exception("Frame too large");
-            }
-            previous = current;
-        }
-        return null;
-    }
-
-    private void stopStream() {
-        running = false;
-        if (streamThread != null) streamThread.interrupt();
+        }, "ps3-remote-play-discovery");
+        discoveryThread.start();
     }
 
     @Override protected void onDestroy() {
-        stopStream();
+        if (discoveryThread != null) discoveryThread.interrupt();
         super.onDestroy();
     }
 }
