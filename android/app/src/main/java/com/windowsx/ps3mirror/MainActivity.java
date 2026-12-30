@@ -30,9 +30,9 @@ public class MainActivity extends Activity {
     private Thread worker;
     private int nativePackets;
 
-    private static native boolean nativeStart(String host, String nickname, byte[] mac, byte[] id, byte[] key);
-    private static native String nativeStatus();
-    private static native void nativeStop();
+    private native boolean nativeStart(String host, String nickname, byte[] mac, byte[] id, byte[] key);
+    private native String nativeStatus();
+    private native void nativeStop();
 
     static { System.loadLibrary("premo"); }
 
