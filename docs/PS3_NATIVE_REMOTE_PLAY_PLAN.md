@@ -22,6 +22,14 @@ Use the PS3 PREMO / Remote Play protocol as the implementation target. Public re
 
 These references are research inputs, not proof that an Android port will work on every PS3 firmware or every title.
 
+## Verified research findings and constraints
+
+- Open Remote Play documents TCP/UDP port 9293 and requires Remote Play registration material.
+- Its documented setup imports an `export.orp` file produced by its PSP exporter, plus a `keys.orp` file. Therefore, simply entering the PC registration PIN is not enough for that implementation.
+- The PSP exporter workflow is not suitable for this user's no-extra-device requirement. A separate Android-side registration/credential path must be researched before implementing authentication.
+- The iOS PS3 client project documents an alternative experimental path on HEN/CFW: obtain the PS3 registry file over the console's own FTP service, extract Remote Play credentials, then import them into the client. The registry contains sensitive console/network data and must never be uploaded to logs or GitHub. This approach is experimental and must be handled locally on the phone with explicit user confirmation.
+- A TCP connection test to port 9293 only checks reachability. It does not authenticate, register, or prove that video is available.
+
 ## Android implementation milestones
 
 1. **Protocol research and licensing**
