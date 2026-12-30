@@ -6,6 +6,7 @@ on:
     paths:
       - "android/**"
       - "third_party/premo/**"
+      - "scripts/**"
       - ".github/workflows/android-apk.yml"
 
 permissions:
@@ -15,8 +16,8 @@ jobs:
   build-debug-apk:
     runs-on: ubuntu-latest
     env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_HOME: /usr/local/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/android/sdk
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -33,6 +34,11 @@ jobs:
       - name: Install Android SDK, NDK and CMake
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
+
+      - name: Build FFmpeg decoder for Android
+        env:
+          ANDROID_NDK_HOME: /usr/local/android/sdk/ndk/27.0.12077973
+        run: bash scripts/build-ffmpeg-android.sh
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
