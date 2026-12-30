@@ -1,0 +1,156 @@
+package com.windowsx.ps3mirror;
+
+import android.content.Context;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import java.util.HashMap;
+import java.util.Map;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+
+/** Strict, read-only xRegistry parser. Secrets are encrypted before being stored locally. */
+final class XRegistryReader {
+    private static final byte[] MAGIC = {(byte)0xBC, (byte)0xAD, (byte)0xAD, (byte)0xBC};
+    private static final byte[] TERM = {(byte)0xAA, (byte)0xBB, (byte)0xCC, (byte)0xDD, (byte)0xEE};
+    private static final String STORE_ALIAS = "windowsx_premo_credentials_v1";
+
+    private XRegistryReader() {}
+
+    static String inspectAndProtect(Context context, byte[] b) throws Exception {
+        if (b == null || b.length != 0x40000) throw new Exception("Registry size is not 0x40000.");
+        for (int i = 0; i < 4; i++) if (b[i] != MAGIC[i]) throw new Exception("Invalid xRegistry header.");
+        if (b[12] != MAGIC[0] || b[13] != MAGIC[1] || b[14] != MAGIC[2] || b[15] != MAGIC[3])
+            throw new Exception("Invalid xRegistry closing header.");
+
+        Map<Integer, String> keys = new HashMap<>();
+        int p = 0x10;
+        while (!matches(b, p, TERM)) {
+            if (p + 6 > b.length) throw new Exception("Key table is truncated.");
+            int len = u16(b, p + 2);
+            if (len <= 0 || p + 6 + len > b.length) throw new Exception("Invalid key length.");
+            if (b[p + 5] != '/') throw new Exception("Unexpected key table entry.");
+            String name = new String(b, p + 5, len, StandardCharsets.US_ASCII);
+            if (b[p + 5 + len] != 0) throw new Exception("Key terminator is missing.");
+            keys.put(p - 0x10, name);
+            p += 6 + len;
+        }
+        if (p + 5 > b.length) throw new Exception("Key table terminator is missing.");
+
+        int valueStart;
+        if (b[0xFFF0] == 0x4D && b[0xFFF1] == 0x26) {
+            valueStart = 0xFFF2;
+        } else {
+            valueStart = -1;
+            for (int i = p; i + 2 < b.length; i++) {
+                if (b[i] == 0x4D && b[i + 1] == 0x26 && b[i + 2] == 0) {
+                    valueStart = i + 2;
+                    break;
+                }
+            }
+            if (valueStart < 0) throw new Exception("Value table marker was not found.");
+        }
+
+        Map<String, byte[]> values = new HashMap<>();
+        p = valueStart;
+        int entries = 0;
+        while (!matches(b, p, TERM)) {
+            if (p + 10 > b.length) throw new Exception("Value table is truncated.");
+            int flags = u16(b, p);
+            int keyOffset = u16(b, p + 2);
+            int len = u16(b, p + 6);
+            if (len < 0 || p + 10 + len > b.length) throw new Exception("Invalid value length.");
+            String name = keys.get(keyOffset);
+            if (name != null && flags != 0x7A) {
+                byte[] value = new byte[len];
+                System.arraycopy(b, p + 9, value, 0, len);
+                values.put(name, value);
+            }
+            p += 10 + len;
+            if (++entries > 20000) throw new Exception("Value table entry limit exceeded.");
+        }
+
+        for (int slot = 1; slot <= 8; slot++) {
+            String base = String.format(java.util.Locale.ROOT, "/setting/premo/psp%02d/", slot);
+            byte[] nickname = values.get(base + "nickname");
+            byte[] mac = values.get(base + "macAddress");
+            byte[] id = values.get(base + "id");
+            byte[] key = values.get(base + "key");
+            byte[] keyType = values.get(base + "keyType");
+            if (nickname == null || mac == null || id == null || key == null || keyType == null) continue;
+            if (mac.length != 6 || id.length != 16 || key.length != 16) continue;
+            if (!hasNonZero(id) || !hasNonZero(key)) continue;
+
+            String nick = new String(nickname, StandardCharsets.UTF_8).replace("\u0000", "").trim();
+            protect(context, nick, mac, id, key);
+            return "Found an existing Remote Play registration (slot " + slot + "). Credentials encrypted and saved only in this app. No PS3 data was changed.";
+        }
+        return "Registry backup verified, but no complete active Remote Play registration was found. No registration was created and no PS3 files were changed.";
+    }
+
+    private static void protect(Context context, String nickname, byte[] mac, byte[] id, byte[] pkey) throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(bytes)) {
+            out.writeUTF(nickname);
+            out.write(mac);
+            out.write(id);
+            out.write(pkey);
+        }
+
+        SecretKey secret = loadOrCreateKey();
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, secret);
+        byte[] encrypted = cipher.doFinal(bytes.toByteArray());
+        byte[] iv = cipher.getIV();
+
+        File target = new File(context.getFilesDir(), "premo_credentials.enc");
+        File temp = new File(context.getFilesDir(), "premo_credentials.enc.tmp");
+        try (FileOutputStream out = new FileOutputStream(temp)) {
+            out.write(new byte[]{'W','X','R','1'});
+            out.write(iv.length);
+            out.write(iv);
+            out.write(encrypted);
+            out.getFD().sync();
+        }
+        if (target.exists() && !target.delete()) throw new Exception("Could not replace encrypted credential file.");
+        if (!temp.renameTo(target)) throw new Exception("Could not finalize encrypted credential file.");
+    }
+
+    private static SecretKey loadOrCreateKey() throws Exception {
+        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        java.security.Key existing = ks.getKey(STORE_ALIAS, null);
+        if (existing instanceof SecretKey) return (SecretKey) existing;
+        KeyGenerator gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        gen.init(new KeyGenParameterSpec.Builder(STORE_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build());
+        return gen.generateKey();
+    }
+
+    private static boolean hasNonZero(byte[] a) {
+        for (byte v : a) if (v != 0) return true;
+        return false;
+    }
+
+    private static int u16(byte[] b, int p) {
+        return ((b[p] & 0xFF) << 8) | (b[p + 1] & 0xFF);
+    }
+
+    private static boolean matches(byte[] b, int p, byte[] pattern) {
+        if (p < 0 || p + pattern.length > b.length) return false;
+        for (int i = 0; i < pattern.length; i++) if (b[p + i] != pattern[i]) return false;
+        return true;
+    }
+}
