@@ -73,12 +73,14 @@ int main(void) {
     wx_browser_init(&wx_browser);
     wx_screen_mirror_init(&wx_mirror);
     wx_video_init(host, 0x100000);
+    wx_screen_mirror_start(&wx_mirror);
     ioPadInit(7);
     sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0, wx_exit_callback, 0);
     memset(&data, 0, sizeof(data));
     memset(&previous, 0, sizeof(previous));
     while (wx_running && state.running) {
         sysUtilCheckCallback();
+        wx_screen_mirror_poll(&wx_mirror);
         if (ioPadGetInfo(&info) == 0) {
             int i;
             for (i = 0; i < MAX_PADS; ++i) {
@@ -163,6 +165,7 @@ int main(void) {
         usleep(16000);
     }
     sysUtilUnregisterCallback(SYSUTIL_EVENT_SLOT0);
+    wx_screen_mirror_shutdown(&wx_mirror);
     ioPadEnd();
     wx_video_shutdown();
     free(host);
