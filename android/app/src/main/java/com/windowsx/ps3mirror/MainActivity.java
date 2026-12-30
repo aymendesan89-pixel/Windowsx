@@ -150,8 +150,8 @@ public class MainActivity extends Activity {
                     fos.write(data);
                     fos.getFD().sync();
                 }
-                setStatus("Backup downloaded and header/size verified. Saved privately inside WINDOWS X (" +
-                        data.length + " bytes). No registration data is displayed or uploaded. PREMO key parsing is the next step.");
+                String registration = XRegistryReader.inspectAndProtect(this, data);
+                setStatus("Backup downloaded and verified (" + data.length + " bytes). " + registration);
             } catch (Exception e) {
                 setStatus("FTP backup failed: " + safeMessage(e) +
                         ". Check FTP is enabled, IP/user/password, and that /dev_flash2/etc/xRegistry.sys is readable.");
