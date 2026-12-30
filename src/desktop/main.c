@@ -16,6 +16,7 @@
 #include "settings.h"
 #include "windows_apps.h"
 #include "windows_browser.h"
+#include "screen_mirror.h"
 
 SYS_PROCESS_PARAM(1001, 0x100000);
 static volatile int wx_running = 1;
@@ -29,6 +30,7 @@ static WxMediaCenter wx_media;
 static WxSettings wx_settings;
 static WxWindowsApps wx_apps;
 static WxWindowsBrowser wx_browser;
+static WxScreenMirror wx_mirror;
 static void wx_render(const WxDesktopState *state) {
     u32 *pixels = wx_video_framebuffer();
     if (state->screen == WX_SCREEN_DESKTOP || state->screen == WX_SCREEN_START_MENU) {
@@ -47,6 +49,8 @@ static void wx_render(const WxDesktopState *state) {
         wx_draw_windows_apps(pixels, wx_width, wx_height, &wx_apps);
     } else if (state->screen == WX_SCREEN_BROWSER) {
         wx_draw_browser(pixels, wx_width, wx_height, &wx_browser);
+    } else if (state->screen == WX_SCREEN_MIRROR) {
+        wx_draw_screen_mirror(pixels, wx_width, wx_height, &wx_mirror);
     } else {
         wx_draw_app(pixels, wx_width, wx_height, wx_desktop_screen_title(state->screen));
     }
@@ -67,6 +71,7 @@ int main(void) {
     wx_settings_init(&wx_settings);
     wx_apps_init(&wx_apps);
     wx_browser_init(&wx_browser);
+    wx_screen_mirror_init(&wx_mirror);
     wx_video_init(host, 0x100000);
     ioPadInit(7);
     sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0, wx_exit_callback, 0);
@@ -98,6 +103,9 @@ int main(void) {
                             else if ((data.BTN_SQUARE && !previous.BTN_SQUARE)) wx_browser_backspace(&wx_browser);
                             else if ((data.BTN_TRIANGLE && !previous.BTN_TRIANGLE)) wx_browser_go(&wx_browser);
                             else if ((data.BTN_CIRCLE && !previous.BTN_CIRCLE)) wx_desktop_handle_key(&state, WX_KEY_CANCEL);
+                            else if ((data.BTN_START && !previous.BTN_START)) wx_desktop_handle_key(&state, WX_KEY_START);
+                        } else if (state.screen == WX_SCREEN_MIRROR) {
+                            if ((data.BTN_CIRCLE && !previous.BTN_CIRCLE)) wx_desktop_handle_key(&state, WX_KEY_CANCEL);
                             else if ((data.BTN_START && !previous.BTN_START)) wx_desktop_handle_key(&state, WX_KEY_START);
                         } else if (state.screen == WX_SCREEN_WINDOWS_APPS) {
                             if ((data.BTN_UP && !previous.BTN_UP)) wx_apps_move(&wx_apps, -1);
