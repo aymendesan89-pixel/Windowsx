@@ -1,11 +1,12 @@
 #include "desktop_state.h"
 static const char *const menu_labels[WX_MENU_ITEMS] = {
     "File Manager", "Media Center", "Text Editor",
-    "System Settings", "About WINDOWS X", "Windows EXE Apps", "WINDOWS Browser"
+    "System Settings", "About WINDOWS X", "Windows EXE Apps", "WINDOWS Browser", "PS3 Screen Mirror"
 };
 static const WxScreen menu_screens[WX_MENU_ITEMS] = {
     WX_SCREEN_FILE_MANAGER, WX_SCREEN_MEDIA_CENTER, WX_SCREEN_TEXT_EDITOR,
-    WX_SCREEN_SETTINGS, WX_SCREEN_ABOUT, WX_SCREEN_WINDOWS_APPS, WX_SCREEN_BROWSER
+    WX_SCREEN_SETTINGS, WX_SCREEN_ABOUT, WX_SCREEN_WINDOWS_APPS, WX_SCREEN_BROWSER,
+    WX_SCREEN_MIRROR
 };
 void wx_desktop_init(WxDesktopState *state) {
     if (!state) return;
@@ -53,6 +54,7 @@ const char *wx_desktop_screen_title(WxScreen screen) {
         case WX_SCREEN_ABOUT: return "About WINDOWS X";
         case WX_SCREEN_WINDOWS_APPS: return "Windows EXE Apps";
         case WX_SCREEN_BROWSER: return "WINDOWS Browser";
+        case WX_SCREEN_MIRROR: return "PS3 Screen Mirror";
         default: return "WINDOWS X Desktop";
     }
 }
