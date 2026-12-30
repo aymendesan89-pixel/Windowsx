@@ -138,9 +138,6 @@ public class MainActivity extends Activity {
         startWorker(() -> {
             try {
                 byte[] data = ftpDownload(ip, user, pass, "/dev_flash2/etc/xRegistry.sys");
-                if (data.length != 0x40000) {
-                    throw new Exception("Unexpected registry size: " + data.length + " bytes. Expected 262144 bytes.");
-                }
                 if (data.length < 16 || data[0] != (byte)0xBC || data[1] != (byte)0xAD
                         || data[2] != (byte)0xAD || data[3] != (byte)0xBC) {
                     throw new Exception("Downloaded file does not have a valid xRegistry.sys header.");
