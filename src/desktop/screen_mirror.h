@@ -1,6 +1,8 @@
 #ifndef WINDOWSX_SCREEN_MIRROR_H
 #define WINDOWSX_SCREEN_MIRROR_H
 
+#include <stddef.h>
+
 #define WX_MIRROR_REQUEST_CAP 2048
 
 typedef struct {
