@@ -15,4 +15,7 @@ void wx_fm_parent(WxFileManager *fm);
 int wx_fm_selected_file_path(WxFileManager *fm,char *out,unsigned int size);
 int wx_fm_copy_selected(WxFileManager *fm);
 int wx_fm_move_selected(WxFileManager *fm);
+int wx_fm_trash_selected(WxFileManager *fm);
+int wx_fm_trash_confirm(WxFileManager *fm);
+int wx_fm_restore_selected(WxFileManager *fm);
 #endif
