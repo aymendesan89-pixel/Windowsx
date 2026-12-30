@@ -1,5 +1,6 @@
 #include <jni.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <pthread.h>
 #include "premo.h"
@@ -16,7 +17,7 @@ static void packet_cb(void *ctx, int kind, uint8_t magic, uint32_t clock, const 
     JNIEnv *env = NULL;
     int attached = 0;
     if ((*g_vm)->GetEnv(g_vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK) {
-        if ((*g_vm)->AttachCurrentThread(g_vm, &env, NULL) != JNI_OK) return;
+        if ((*g_vm)->AttachCurrentThread(g_vm, (void **)&env, NULL) != JNI_OK) return;
         attached = 1;
     }
     jbyteArray bytes = (*env)->NewByteArray(env, len);
@@ -41,14 +42,11 @@ Java_com_windowsx_ps3mirror_MainActivity_nativeStart(JNIEnv *env, jobject thiz, 
     if (!host || !mac || !id || !key) return JNI_FALSE;
     if ((*env)->GetArrayLength(env, mac) != 6 || (*env)->GetArrayLength(env, id) != 16 ||
         (*env)->GetArrayLength(env, key) != 16) return JNI_FALSE;
-
     pthread_mutex_lock(&g_lock);
     if (g_session) { pthread_mutex_unlock(&g_lock); return JNI_FALSE; }
-
     const char *h = (*env)->GetStringUTFChars(env, host, NULL);
     const char *n = nickname ? (*env)->GetStringUTFChars(env, nickname, NULL) : NULL;
     if (!h) { pthread_mutex_unlock(&g_lock); return JNI_FALSE; }
-
     premo_config cfg;
     memset(&cfg, 0, sizeof cfg);
     snprintf(cfg.host, sizeof cfg.host, "%s", h);
@@ -60,9 +58,14 @@ Java_com_windowsx_ps3mirror_MainActivity_nativeStart(JNIEnv *env, jobject thiz, 
     (*env)->GetByteArrayRegion(env, key, 0, 16, (jbyte *)cfg.pkey);
     (*env)->ReleaseStringUTFChars(env, host, h);
     if (n) (*env)->ReleaseStringUTFChars(env, nickname, n);
-
     jclass cls = (*env)->GetObjectClass(env, thiz);
     g_packet_method = (*env)->GetMethodID(env, cls, "onNativePacket", "(IIJ[B)V");
+    if (!g_packet_method || (*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
+        memset(&cfg, 0, sizeof cfg);
+        pthread_mutex_unlock(&g_lock);
+        return JNI_FALSE;
+    }
     g_activity = (*env)->NewGlobalRef(env, thiz);
     premo_sink sink;
     memset(&sink, 0, sizeof sink);
