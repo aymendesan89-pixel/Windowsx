@@ -25,7 +25,7 @@ void wx_draw_browser(u32*p,u32 w,u32 h,const WxWindowsBrowser*b){
     rect(p,w,h,146,92,(int)w-228,54,0xFFFFFFFF);
     text(p,w,h,160,111,b->address,0xFF20364C,2);
     text(p,w,h,70,174,"ADDRESS KEYBOARD",0xFF20364C,2);
-    {unsigned int i;int x,y;for(i=0;i<sizeof(b->keys)-1;i++){
+    {unsigned int i;int x,y;for(i=0;i<strlen(b->keys);i++){
         x=72+(int)(i%10)*78;y=214+(int)(i/10)*44;
         if(i==b->key_selection)rect(p,w,h,x-7,y-5,62,34,0xFF78A9D1);
         {char c[2]={b->keys[i],0};text(p,w,h,x,y,c,0xFF20364C,2);}
