@@ -51,7 +51,6 @@ void wx_draw_app(u32*p,u32 w,u32 h,const char*title){
  text(p,w,h,125,145,"WELCOME TO WINDOWS X",0xFF20364C,3);
  text(p,w,h,125,190,"PRESS CIRCLE TO RETURN",0xFF38566F,2);
 }
-
 void wx_draw_file_manager(u32*p,u32 w,u32 h,const WxFileManager*f){
  unsigned int i;int y;if(!p||!f)return;
  rect(p,w,h,60,45,(int)w-120,(int)h-110,0xFFF0F3F7);
@@ -62,7 +61,6 @@ void wx_draw_file_manager(u32*p,u32 w,u32 h,const WxFileManager*f){
  text(p,w,h,85,(int)h-90,f->message,0xFF31506B,2);
  text(p,w,h,85,(int)h-62,"UP DOWN SELECT X OPEN O BACK",0xFF31506B,1);
 }
-
 void wx_draw_text_editor(u32*p,u32 w,u32 h,const WxTextEditor*e){
  static const char keys[]="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,!?-";
  unsigned int i;int x,y,line=0,col=0;char chunk[64];
@@ -76,4 +74,16 @@ void wx_draw_text_editor(u32*p,u32 w,u32 h,const WxTextEditor*e){
  for(i=0;i<sizeof(keys)-1;i++){x=82+(int)(i%8)*82;y=365+(int)(i/8)*48;if(i==e->key_selection)rect(p,w,h,x-8,y-6,68,38,0xFF78A9D1);{char one[2]={keys[i],0};text(p,w,h,x,y,one,0xFF20364C,2);}}
  text(p,w,h,78,(int)h-100,e->status,0xFF31506B,1);
  text(p,w,h,78,(int)h-72,"ARROWS MOVE X TYPE SQUARE DELETE TRIANGLE SAVE",0xFF31506B,1);
+}
+void wx_draw_media_center(u32*p,u32 w,u32 h,const WxMediaCenter*m){
+ unsigned int i,start,end;int y;
+ if(!p||!m)return;
+ rect(p,w,h,60,45,(int)w-120,(int)h-110,0xFFF0F3F7);
+ rect(p,w,h,60,45,(int)w-120,50,0xFF244E75);
+ text(p,w,h,82,62,"MEDIA CENTER",0xFFFFFFFF,2);
+ text(p,w,h,85,112,m->device_mode?"STORAGE DEVICES":"MEDIA LIBRARY",0xFF20364C,2);
+ start=m->selected>=10?m->selected-9:0;end=start+10;if(end>m->count)end=m->count;
+ for(i=start;i<end;i++){y=150+(int)(i-start)*54;if(i==m->selected)rect(p,w,h,78,y-8,(int)w-156,45,0xFFB8D3EA);rect(p,w,h,91,y,26,24,m->entries[i].is_dir?0xFFE3B44D:(m->entries[i].kind==1?0xFF4C9AC6:0xFF55A58B));text(p,w,h,132,y+6,m->entries[i].name,0xFF20364C,2);}
+ text(p,w,h,85,(int)h-90,m->message,0xFF31506B,2);
+ text(p,w,h,85,(int)h-62,"UP DOWN SELECT X OPEN O BACK START DESKTOP",0xFF31506B,1);
 }

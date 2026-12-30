@@ -11,6 +11,7 @@
 #include "draw.h"
 #include "file_manager.h"
 #include "text_editor.h"
+#include "media_center.h"
 
 SYS_PROCESS_PARAM(1001, 0x100000);
 static volatile int wx_running = 1;
@@ -20,6 +21,7 @@ static void wx_exit_callback(u64 status, u64 param, void *userdata) {
 }
 static WxFileManager wx_file_manager;
 static WxTextEditor wx_editor;
+static WxMediaCenter wx_media;
 static void wx_render(const WxDesktopState *state) {
     u32 *pixels = wx_video_framebuffer();
     if (state->screen == WX_SCREEN_DESKTOP || state->screen == WX_SCREEN_START_MENU) {
@@ -28,6 +30,8 @@ static void wx_render(const WxDesktopState *state) {
                         state->screen == WX_SCREEN_START_MENU);
     } else if (state->screen == WX_SCREEN_FILE_MANAGER) {
         wx_draw_file_manager(pixels, wx_width, wx_height, &wx_file_manager);
+    } else if (state->screen == WX_SCREEN_MEDIA_CENTER) {
+        wx_draw_media_center(pixels, wx_width, wx_height, &wx_media);
     } else if (state->screen == WX_SCREEN_TEXT_EDITOR) {
         wx_draw_text_editor(pixels, wx_width, wx_height, &wx_editor);
     } else {
@@ -45,6 +49,7 @@ int main(void) {
     wx_desktop_init(&state);
     wx_fm_init(&wx_file_manager);
     wx_editor_init(&wx_editor);
+    wx_media_init(&wx_media);
     wx_video_init(host, 0x100000);
     ioPadInit(7);
     sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0, wx_exit_callback, 0);
@@ -76,6 +81,12 @@ int main(void) {
                                 else if (wx_fm_selected_file_path(&wx_file_manager, selected_path, sizeof(selected_path)) && wx_editor_open(&wx_editor, selected_path)) state.screen = WX_SCREEN_TEXT_EDITOR;
                             }
                             else if ((data.BTN_CIRCLE && !previous.BTN_CIRCLE)) wx_fm_parent(&wx_file_manager);
+                            else if ((data.BTN_START && !previous.BTN_START)) wx_desktop_handle_key(&state, WX_KEY_START);
+                        } else if (state.screen == WX_SCREEN_MEDIA_CENTER) {
+                            if ((data.BTN_UP && !previous.BTN_UP)) wx_media_move(&wx_media, -1);
+                            else if ((data.BTN_DOWN && !previous.BTN_DOWN)) wx_media_move(&wx_media, 1);
+                            else if ((data.BTN_CROSS && !previous.BTN_CROSS)) wx_media_activate(&wx_media);
+                            else if ((data.BTN_CIRCLE && !previous.BTN_CIRCLE)) wx_media_parent(&wx_media);
                             else if ((data.BTN_START && !previous.BTN_START)) wx_desktop_handle_key(&state, WX_KEY_START);
                         } else if ((data.BTN_UP && !previous.BTN_UP)) wx_desktop_handle_key(&state, WX_KEY_UP);
                         else if ((data.BTN_DOWN && !previous.BTN_DOWN)) wx_desktop_handle_key(&state, WX_KEY_DOWN);
