@@ -15,6 +15,7 @@
 #include "media_center.h"
 #include "settings.h"
 #include "windows_apps.h"
+#include "windows_browser.h"
 
 SYS_PROCESS_PARAM(1001, 0x100000);
 static volatile int wx_running = 1;
@@ -27,6 +28,7 @@ static WxTextEditor wx_editor;
 static WxMediaCenter wx_media;
 static WxSettings wx_settings;
 static WxWindowsApps wx_apps;
+static WxWindowsBrowser wx_browser;
 static void wx_render(const WxDesktopState *state) {
     u32 *pixels = wx_video_framebuffer();
     if (state->screen == WX_SCREEN_DESKTOP || state->screen == WX_SCREEN_START_MENU) {
@@ -61,7 +63,7 @@ int main(void) {
     wx_editor_init(&wx_editor);
     wx_media_init(&wx_media);
     wx_settings_init(&wx_settings);
-    wx_apps_init(&wx_apps);
+    wx_apps_init(&wx_apps);\n    wx_browser_init(&wx_browser);
     wx_video_init(host, 0x100000);
     ioPadInit(7);
     sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0, wx_exit_callback, 0);
@@ -84,7 +86,7 @@ int main(void) {
                             else if ((data.BTN_SQUARE && !previous.BTN_SQUARE)) wx_editor_backspace(&wx_editor);
                             else if ((data.BTN_TRIANGLE && !previous.BTN_TRIANGLE)) { if (wx_editor_save(&wx_editor) && wx_editor.rename_mode) wx_fm_refresh(&wx_file_manager); }
                             else if ((data.BTN_CIRCLE && !previous.BTN_CIRCLE)) wx_desktop_handle_key(&state, WX_KEY_CANCEL);
-                        } else if (state.screen == WX_SCREEN_WINDOWS_APPS) {
+                        } else if (state.screen == WX_SCREEN_BROWSER) {\n                            if ((data.BTN_UP && !previous.BTN_UP)) wx_browser_move(&wx_browser, -1);\n                            else if ((data.BTN_DOWN && !previous.BTN_DOWN)) wx_browser_move(&wx_browser, 1);\n                            else if ((data.BTN_LEFT && !previous.BTN_LEFT)) wx_browser_backspace(&wx_browser);\n                            else if ((data.BTN_CROSS && !previous.BTN_CROSS)) wx_browser_type(&wx_browser);\n                            else if ((data.BTN_SQUARE && !previous.BTN_SQUARE)) wx_browser_backspace(&wx_browser);\n                            else if ((data.BTN_TRIANGLE && !previous.BTN_TRIANGLE)) wx_browser_go(&wx_browser);\n                            else if ((data.BTN_CIRCLE && !previous.BTN_CIRCLE)) wx_desktop_handle_key(&state, WX_KEY_CANCEL);\n                            else if ((data.BTN_START && !previous.BTN_START)) wx_desktop_handle_key(&state, WX_KEY_START);\n                        } else if (state.screen == WX_SCREEN_WINDOWS_APPS) {
                             if ((data.BTN_UP && !previous.BTN_UP)) wx_apps_move(&wx_apps, -1);
                             else if ((data.BTN_DOWN && !previous.BTN_DOWN)) wx_apps_move(&wx_apps, 1);
                             else if ((data.BTN_CROSS && !previous.BTN_CROSS)) wx_apps_scan(&wx_apps);

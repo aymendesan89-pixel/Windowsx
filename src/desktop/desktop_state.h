@@ -1,6 +1,6 @@
 #ifndef WINDOWSX_DESKTOP_STATE_H
 #define WINDOWSX_DESKTOP_STATE_H
-#define WX_MENU_ITEMS 6
+#define WX_MENU_ITEMS 7
 typedef enum {
     WX_SCREEN_DESKTOP = 0,
     WX_SCREEN_START_MENU = 1,
@@ -9,7 +9,8 @@ typedef enum {
     WX_SCREEN_TEXT_EDITOR = 4,
     WX_SCREEN_SETTINGS = 5,
     WX_SCREEN_ABOUT = 6,
-    WX_SCREEN_WINDOWS_APPS = 7
+    WX_SCREEN_WINDOWS_APPS = 7,
+    WX_SCREEN_BROWSER = 8
 } WxScreen;
 typedef enum {
     WX_KEY_UP, WX_KEY_DOWN, WX_KEY_LEFT, WX_KEY_RIGHT,
