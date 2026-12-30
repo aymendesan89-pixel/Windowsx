@@ -87,6 +87,8 @@ final class XRegistryReader {
         for (int i = 0; i < rebuilt.length; i++) if (rebuilt[i] != b[valueStart + i])
             throw new Exception("Value table round-trip check failed.");
 
+        int complete = 0, empty = 0, partial = 0, malformed = 0;
+        StringBuilder report = new StringBuilder();
         for (int slot = 1; slot <= 8; slot++) {
             String base = String.format(java.util.Locale.ROOT, "/setting/premo/psp%02d/", slot);
             byte[] nickname = values.get(base + "nickname");
@@ -94,17 +96,51 @@ final class XRegistryReader {
             byte[] id = values.get(base + "id");
             byte[] key = values.get(base + "key");
             byte[] keyType = values.get(base + "keyType");
-            if (nickname == null || mac == null || id == null || key == null || keyType == null) continue;
-            if (mac.length != 6 || id.length != 16 || key.length != 16) continue;
-            if (!hasNonZero(id) || !hasNonZero(key)) continue;
-
-            int nickLength = 0;
-            while (nickLength < nickname.length && nickname[nickLength] != 0) nickLength++;
-            String nick = new String(nickname, 0, nickLength, StandardCharsets.UTF_8).trim();
-            protect(context, nick, mac, id, key);
-            return "Found an existing Remote Play registration (slot " + slot + "). Credentials encrypted and saved only in this app. No PS3 data was changed.";
+            int present = (nickname != null ? 1 : 0) + (mac != null ? 1 : 0)
+                    + (id != null ? 1 : 0) + (key != null ? 1 : 0) + (keyType != null ? 1 : 0);
+            if (present == 0) continue;
+            if (present != 5) {
+                partial++;
+                appendSlot(report, slot, "entries " + present + "/5");
+                continue;
+            }
+            boolean lengthsOk = (mac.length == 0 || mac.length == 6)
+                    && (id.length == 0 || id.length == 16)
+                    && (key.length == 0 || key.length == 16);
+            if (!lengthsOk) {
+                malformed++;
+                appendSlot(report, slot, "unexpected field lengths");
+                continue;
+            }
+            if (mac.length == 6 && id.length == 16 && key.length == 16
+                    && hasNonZero(id) && hasNonZero(key)) {
+                int nickLength = 0;
+                while (nickLength < nickname.length && nickname[nickLength] != 0) nickLength++;
+                String nick = new String(nickname, 0, nickLength, StandardCharsets.UTF_8).trim();
+                protect(context, nick, mac, id, key);
+                complete++;
+                return "Found an existing Remote Play registration (slot " + slot
+                        + "). Credentials encrypted and saved only in this app. No PS3 data was changed.";
+            }
+            if ((mac.length == 0 || mac.length == 6) && (id.length == 0 || !hasNonZero(id))
+                    && (key.length == 0 || !hasNonZero(key))) {
+                empty++;
+                appendSlot(report, slot, "empty registration fields");
+            } else {
+                partial++;
+                appendSlot(report, slot, "incomplete registration fields");
+            }
         }
-        return "Registry backup verified, but no complete active Remote Play registration was found. No registration was created and no PS3 files were changed.";
+        String summary = "PREMO registry diagnostic: " + complete + " complete, " + empty
+                + " empty, " + partial + " partial, " + malformed + " malformed slot(s).";
+        if (report.length() > 0) summary += " " + report;
+        return summary + " No registration was created and no PS3 files were changed.";
+    }
+
+    private static void appendSlot(StringBuilder report, int slot, String message) {
+        if (report.length() > 0) report.append(" ");
+        report.append("psp").append(String.format(java.util.Locale.ROOT, "%02d", slot))
+                .append(": ").append(message).append(".");
     }
 
     private static void protect(Context context, String nickname, byte[] mac, byte[] id, byte[] pkey) throws Exception {
