@@ -2,26 +2,38 @@ package com.windowsx.ps3mirror;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.io.BufferedInputStream;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
-    private EditText host;
+    private EditText host, ftpUser, ftpPassword;
     private TextView status;
     private ImageView screen;
-    private Thread testThread;
+    private Thread worker;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(20, 28, 20, 20);
+        root.setPadding(20, 24, 20, 16);
         root.setBackgroundColor(0xFF101820);
 
         TextView title = new TextView(this);
@@ -31,21 +43,35 @@ public class MainActivity extends Activity {
         title.setGravity(Gravity.CENTER);
         root.addView(title);
 
-        host = new EditText(this);
-        host.setSingleLine(true);
-        host.setInputType( android.text.InputType.TYPE_CLASS_TEXT);
-        host.setHint("PS3 IP address");
-        host.setTextColor(0xFFFFFFFF);
-        host.setHintTextColor(0xFF9AA8B5);
+        host = field("PS3 IP address", InputType.TYPE_CLASS_TEXT);
         root.addView(host);
 
         Button test = new Button(this);
-        test.setText("TEST PS3 REMOTE PLAY CONNECTION");
+        test.setText("TEST REMOTE PLAY PORT 9293");
         root.addView(test);
+        test.setOnClickListener(v -> testRemotePlayPort());
+
+        TextView ftpTitle = new TextView(this);
+        ftpTitle.setText("READ-ONLY REGISTRATION BACKUP");
+        ftpTitle.setTextColor(0xFF64D8CB);
+        ftpTitle.setTextSize(16);
+        ftpTitle.setPadding(0, 12, 0, 2);
+        root.addView(ftpTitle);
+
+        ftpUser = field("FTP username", InputType.TYPE_CLASS_TEXT);
+        root.addView(ftpUser);
+        ftpPassword = field("FTP password (not saved)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        root.addView(ftpPassword);
+
+        Button backup = new Button(this);
+        backup.setText("DOWNLOAD xRegistry.sys (READ ONLY)");
+        root.addView(backup);
+        backup.setOnClickListener(v -> downloadRegistry());
 
         status = new TextView(this);
         status.setTextColor(0xFFFFFFFF);
-        status.setText("Enter the PS3 IP address. Connect both devices to the same Wi-Fi network.");
+        status.setText("Connect the PS3 and phone to the same local network. Enable the PS3 FTP server first.");
+        status.setPadding(0, 8, 0, 8);
         root.addView(status);
 
         screen = new ImageView(this);
@@ -54,11 +80,29 @@ public class MainActivity extends Activity {
         screen.setScaleType(ImageView.ScaleType.FIT_CENTER);
         LinearLayout.LayoutParams imageParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1);
-        imageParams.topMargin = 18;
+        imageParams.topMargin = 8;
         root.addView(screen, imageParams);
         setContentView(root);
+    }
 
-        test.setOnClickListener(v -> testRemotePlayPort());
+    private EditText field(String hint, int type) {
+        EditText e = new EditText(this);
+        e.setSingleLine(true);
+        e.setInputType(type);
+        e.setHint(hint);
+        e.setTextColor(0xFFFFFFFF);
+        e.setHintTextColor(0xFF9AA8B5);
+        return e;
+    }
+
+    private void setStatus(String message) {
+        runOnUiThread(() -> status.setText(message));
+    }
+
+    private void startWorker(Runnable task, String name) {
+        if (worker != null) worker.interrupt();
+        worker = new Thread(task, name);
+        worker.start();
     }
 
     private void testRemotePlayPort() {
@@ -67,30 +111,141 @@ public class MainActivity extends Activity {
             status.setText("Enter a valid PS3 IP address.");
             return;
         }
-        if (testThread != null) testThread.interrupt();
-        status.setText("Checking the PS3 Remote Play service on TCP port 9293...");
-        testThread = new Thread(() -> {
+        status.setText("Checking TCP port 9293...");
+        startWorker(() -> {
             try (Socket socket = new Socket()) {
                 socket.connect(new InetSocketAddress(ip, 9293), 4000);
-                runOnUiThread(() -> status.setText(
-                        "TCP port 9293 is reachable on " + ip
-                        + ". This confirms network access only; registration, PREMO authentication, "
-                        + "and video decoding are not implemented yet."));
+                setStatus("TCP 9293 is reachable. This is only a network check; PREMO login and video are not implemented yet.");
             } catch (Exception e) {
-                String reason = e instanceof java.net.SocketTimeoutException
-                        ? "Connection timed out"
-                        : (e.getMessage() == null ? "Connection failed" : e.getMessage());
-                final String message = reason;
-                runOnUiThread(() -> status.setText(
-                        "Could not reach PS3 Remote Play on TCP 9293: " + message
-                        + ". Check the IP, same Wi-Fi, and that Remote Play is enabled."));
+                setStatus("Port 9293 check failed: " + safeMessage(e));
             }
-        }, "ps3-remote-play-port-test");
-        testThread.start();
+        }, "ps3-port-test");
+    }
+
+    private void downloadRegistry() {
+        final String ip = host.getText().toString().trim();
+        final String user = ftpUser.getText().toString();
+        final String pass = ftpPassword.getText().toString();
+        if (ip.isEmpty() || ip.contains(" ") || ip.contains("/")) {
+            status.setText("Enter the PS3 IP address first.");
+            return;
+        }
+        if (user.isEmpty()) {
+            status.setText("Enter the FTP username configured on your PS3 FTP server.");
+            return;
+        }
+        status.setText("Connecting to PS3 FTP server. Read-only download; no PS3 files will be changed.");
+        startWorker(() -> {
+            try {
+                byte[] data = ftpDownload(ip, user, pass, "/dev_flash2/etc/xRegistry.sys");
+                if (data.length != 0x40000) {
+                    throw new Exception("Unexpected registry size: " + data.length + " bytes. Expected 262144 bytes.");
+                }
+                if (data.length < 16 || data[0] != (byte)0xBC || data[1] != (byte)0xAD
+                        || data[2] != (byte)0xAD || data[3] != (byte)0xBC) {
+                    throw new Exception("Downloaded file does not have a valid xRegistry.sys header.");
+                }
+                File out = new File(getFilesDir(), "xRegistry.sys");
+                try (FileOutputStream fos = new FileOutputStream(out)) {
+                    fos.write(data);
+                    fos.getFD().sync();
+                }
+                setStatus("Backup downloaded and header/size verified. Saved privately inside WINDOWS X (" +
+                        data.length + " bytes). No registration data is displayed or uploaded. PREMO key parsing is the next step.");
+            } catch (Exception e) {
+                setStatus("FTP backup failed: " + safeMessage(e) +
+                        ". Check FTP is enabled, IP/user/password, and that /dev_flash2/etc/xRegistry.sys is readable.");
+            } finally {
+                runOnUiThread(() -> ftpPassword.setText(""));
+            }
+        }, "ps3-readonly-registry-download");
+    }
+
+    private byte[] ftpDownload(String ip, String user, String pass, String path) throws Exception {
+        try (Socket control = new Socket()) {
+            control.connect(new InetSocketAddress(ip, 21), 5000);
+            control.setSoTimeout(10000);
+            BufferedReader reader = new BufferedReader(new InputStreamReader(control.getInputStream(), StandardCharsets.ISO_8859_1));
+            BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(control.getOutputStream(), StandardCharsets.ISO_8859_1));
+            int welcome = response(reader);
+            if (welcome / 100 != 2) throw new Exception("FTP greeting rejected (" + welcome + ")");
+            int login = command(reader, writer, "USER " + user);
+            if (login == 331) login = command(reader, writer, "PASS " + pass);
+            if (login / 100 != 2) throw new Exception("FTP login rejected (" + login + ")");
+            int binary = command(reader, writer, "TYPE I");
+            if (binary / 100 != 2) throw new Exception("FTP server refused binary mode (" + binary + ")");
+
+            String passive = null;
+            int epsv = command(reader, writer, "EPSV");
+            if (epsv == 229) {
+                String line = lastResponseLine;
+                Matcher m = Pattern.compile("\\(\\|\\|\\|(\\d+)\\|\\)").matcher(line);
+                if (m.find()) passive = ip + ":" + m.group(1);
+            }
+            if (passive == null) {
+                int pasv = command(reader, writer, "PASV");
+                if (pasv != 227) throw new Exception("FTP passive mode unavailable (" + pasv + ")");
+                Matcher m = Pattern.compile("(\\d+),(\\d+),(\\d+),(\\d+),(\\d+),(\\d+)").matcher(lastResponseLine);
+                if (!m.find()) throw new Exception("Could not read FTP passive port.");
+                int port = Integer.parseInt(m.group(5)) * 256 + Integer.parseInt(m.group(6));
+                passive = ip + ":" + port;
+            }
+            String[] hp = passive.split(":");
+            Socket dataSocket = new Socket();
+            dataSocket.connect(new InetSocketAddress(ip, Integer.parseInt(hp[1])), 7000);
+            int retr = command(reader, writer, "RETR " + path);
+            if (retr / 100 != 1) {
+                dataSocket.close();
+                throw new Exception("FTP RETR refused (" + retr + ")");
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            try (Socket ds = dataSocket; BufferedInputStream in = new BufferedInputStream(ds.getInputStream())) {
+                byte[] buffer = new byte[8192];
+                int n;
+                while ((n = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, n);
+                    if (out.size() > 1024 * 1024) throw new Exception("Download exceeded safety limit.");
+                }
+            }
+            int complete = response(reader);
+            if (complete / 100 != 2) throw new Exception("FTP transfer did not complete (" + complete + ")");
+            command(reader, writer, "QUIT");
+            return out.toByteArray();
+        }
+    }
+
+    private String lastResponseLine = "";
+    private int command(BufferedReader r, BufferedWriter w, String command) throws Exception {
+        w.write(command);
+        w.write("\r\n");
+        w.flush();
+        return response(r);
+    }
+
+    private int response(BufferedReader r) throws Exception {
+        String line = r.readLine();
+        if (line == null || line.length() < 3) throw new Exception("FTP server closed the connection.");
+        lastResponseLine = line;
+        int code;
+        try { code = Integer.parseInt(line.substring(0, 3)); }
+        catch (Exception e) { throw new Exception("Invalid FTP response."); }
+        if (line.length() > 3 && line.charAt(3) == '-') {
+            String end = line.substring(0, 3) + " ";
+            while ((line = r.readLine()) != null) {
+                lastResponseLine = line;
+                if (line.startsWith(end)) break;
+            }
+        }
+        return code;
+    }
+
+    private String safeMessage(Exception e) {
+        String m = e.getMessage();
+        return m == null ? e.getClass().getSimpleName() : m;
     }
 
     @Override protected void onDestroy() {
-        if (testThread != null) testThread.interrupt();
+        if (worker != null) worker.interrupt();
         super.onDestroy();
     }
 }
