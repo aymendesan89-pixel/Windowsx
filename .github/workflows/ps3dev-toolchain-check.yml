@@ -101,3 +101,5 @@ jobs:
             src/desktop/WINDOWSX.pkg
           if-no-files-found: error
           retention-days: 30
+
+# Re-run after adding the PS3 sysmodule linker dependency.
