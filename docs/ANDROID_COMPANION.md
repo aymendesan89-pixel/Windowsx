@@ -10,7 +10,7 @@ The first Android receiver scaffold is in `android/`.
 - Video: `GET http://PS3_IP:8765/stream.mjpg`
 - Video body: concatenated JPEG frames (MJPEG-style)
 
-The app currently provides the IP/code form and attempts the above requests. It does not yet connect to a working PS3 service because the PS3-side network server and frame source are not implemented.
+The Android app provides the IP/code form and sends the pairing request. The PS3 desktop code now starts a TCP/HTTP pairing listener on port 8765 and validates the six-digit code at `POST /pair`. A successful pairing response is HTTP 200; an incorrect code is rejected. The `GET /stream.mjpg` endpoint currently returns HTTP 503 because a video-frame source has not been implemented. The Android app reports this as a successful pairing followed by an unavailable video source.
 
 ## Full-screen capture status
 
