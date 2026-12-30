@@ -18,4 +18,5 @@ int wx_fm_move_selected(WxFileManager *fm);
 int wx_fm_trash_selected(WxFileManager *fm);
 int wx_fm_trash_confirm(WxFileManager *fm);
 int wx_fm_restore_selected(WxFileManager *fm);
+int wx_fm_create_folder(WxFileManager *fm);
 #endif

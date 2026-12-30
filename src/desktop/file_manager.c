@@ -3,6 +3,7 @@
 #include <sys/stat.h>
 #include <stdio.h>
 #include <string.h>
+#include <errno.h>
 static const char *devices[]={"/dev_hdd0","/dev_usb000","/dev_usb001","/dev_usb002"};
 static void add(WxFileManager*f,const char*n,int d){unsigned int i;if(f->count>=WX_FM_MAX_ENTRIES)return;i=f->count++;strncpy(f->entries[i].name,n,WX_FM_NAME-1);f->entries[i].name[WX_FM_NAME-1]=0;f->entries[i].is_dir=d;}
 void wx_fm_init(WxFileManager*f){if(!f)return;memset(f,0,sizeof(*f));f->device_mode=1;strcpy(f->path,"DEVICES");wx_fm_refresh(f);}
@@ -110,4 +111,22 @@ int wx_fm_move_selected(WxFileManager*f){
  wx_fm_refresh(f);
  strcpy(f->message,"MOVED TO HDD0/WINDOWSX_BACKUP");
  return 1;
+}
+
+int wx_fm_create_folder(WxFileManager *f){
+ char path[512],name[64];struct stat st;int i;
+ if(!f||f->device_mode){if(f)strcpy(f->message,"OPEN A STORAGE FOLDER FIRST");return 0;}
+ f->move_armed=0;f->trash_armed=0;
+ for(i=0;i<100;i++){
+  if(i==0)snprintf(name,sizeof(name),"NEW_FOLDER");
+  else snprintf(name,sizeof(name),"NEW_FOLDER_%d",i);
+  if(snprintf(path,sizeof(path),"%s/%s",f->path,name)>=(int)sizeof(path)){
+   strcpy(f->message,"FOLDER PATH TOO LONG");return 0;
+  }
+  if(stat(path,&st)==0)continue;
+  if(errno!=ENOENT){strcpy(f->message,"CANNOT CHECK FOLDER NAME");return 0;}
+  if(mkdir(path,0777)==0){wx_fm_refresh(f);strcpy(f->message,"NEW FOLDER CREATED");return 1;}
+  strcpy(f->message,"FOLDER CREATION FAILED");return 0;
+ }
+ strcpy(f->message,"TOO MANY NEW_FOLDER NAMES");return 0;
 }
