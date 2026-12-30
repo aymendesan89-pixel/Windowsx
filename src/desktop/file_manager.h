@@ -5,7 +5,7 @@
 typedef struct { char name[WX_FM_NAME]; int is_dir; } WxFmEntry;
 typedef struct {
  char path[256]; WxFmEntry entries[WX_FM_MAX_ENTRIES];
- unsigned int count, selected; int device_mode, move_armed; char message[80];
+ unsigned int count, selected; int device_mode, move_armed, trash_armed; char message[80];
 } WxFileManager;
 void wx_fm_init(WxFileManager *fm);
 void wx_fm_refresh(WxFileManager *fm);
