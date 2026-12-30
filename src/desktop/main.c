@@ -104,13 +104,6 @@ int main(void) {
                             else if ((data.BTN_CIRCLE && !previous.BTN_CIRCLE)) wx_desktop_handle_key(&state, WX_KEY_CANCEL);
                             else if ((data.BTN_START && !previous.BTN_START)) wx_desktop_handle_key(&state, WX_KEY_START);
                         } else if (state.screen == WX_SCREEN_FILE_MANAGER) {
-                            if ((data.BTN_UP && !previous.BTN_UP)) wx_fm_move(&wx_file_manager, -1);f ((data.BTN_UP && !previous.BTN_UP)) wx_browser_move(&wx_browser, -1);\n                            else if ((data.BTN_DOWN && !previous.BTN_DOWN)) wx_browser_move(&wx_browser, 1);\n                            else if ((data.BTN_LEFT && !previous.BTN_LEFT)) wx_browser_backspace(&wx_browser);\n                            else if ((data.BTN_CROSS && !previous.BTN_CROSS)) wx_browser_type(&wx_browser);\n                            else if ((data.BTN_SQUARE && !previous.BTN_SQUARE)) wx_browser_backspace(&wx_browser);\n                            else if ((data.BTN_TRIANGLE && !previous.BTN_TRIANGLE)) wx_browser_go(&wx_browser);\n                            else if ((data.BTN_CIRCLE && !previous.BTN_CIRCLE)) wx_desktop_handle_key(&state, WX_KEY_CANCEL);\n                            else if ((data.BTN_START && !previous.BTN_START)) wx_desktop_handle_key(&state, WX_KEY_START);\n                        } else if (state.screen == WX_SCREEN_WINDOWS_APPS) {
-                            if ((data.BTN_UP && !previous.BTN_UP)) wx_apps_move(&wx_apps, -1);
-                            else if ((data.BTN_DOWN && !previous.BTN_DOWN)) wx_apps_move(&wx_apps, 1);
-                            else if ((data.BTN_CROSS && !previous.BTN_CROSS)) wx_apps_scan(&wx_apps);
-                            else if ((data.BTN_CIRCLE && !previous.BTN_CIRCLE)) wx_desktop_handle_key(&state, WX_KEY_CANCEL);
-                            else if ((data.BTN_START && !previous.BTN_START)) wx_desktop_handle_key(&state, WX_KEY_START);
-                        } else if (state.screen == WX_SCREEN_FILE_MANAGER) {
                             if ((data.BTN_UP && !previous.BTN_UP)) wx_fm_move(&wx_file_manager, -1);
                             else if ((data.BTN_DOWN && !previous.BTN_DOWN)) wx_fm_move(&wx_file_manager, 1);
                             else if ((data.BTN_CROSS && !previous.BTN_CROSS)) {
