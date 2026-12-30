@@ -133,7 +133,7 @@ public class MainActivity extends Activity {
         }
         startWorker(() -> {
             try {
-                XRegistryReader.Credentials c = XRegistryReader.loadCredentials(this);
+                PremoCredentials.Data c = PremoCredentials.load(getFilesDir());
                 boolean started = nativeStart(ip, c.nickname, c.mac, c.id, c.key);
                 java.util.Arrays.fill(c.mac, (byte) 0);
                 java.util.Arrays.fill(c.id, (byte) 0);
