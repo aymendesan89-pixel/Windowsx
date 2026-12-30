@@ -12,6 +12,7 @@
 #include "file_manager.h"
 #include "text_editor.h"
 #include "media_center.h"
+#include "settings.h"
 
 SYS_PROCESS_PARAM(1001, 0x100000);
 static volatile int wx_running = 1;
@@ -22,6 +23,7 @@ static void wx_exit_callback(u64 status, u64 param, void *userdata) {
 static WxFileManager wx_file_manager;
 static WxTextEditor wx_editor;
 static WxMediaCenter wx_media;
+static WxSettings wx_settings;
 static void wx_render(const WxDesktopState *state) {
     u32 *pixels = wx_video_framebuffer();
     if (state->screen == WX_SCREEN_DESKTOP || state->screen == WX_SCREEN_START_MENU) {
@@ -34,9 +36,12 @@ static void wx_render(const WxDesktopState *state) {
         wx_draw_media_center(pixels, wx_width, wx_height, &wx_media);
     } else if (state->screen == WX_SCREEN_TEXT_EDITOR) {
         wx_draw_text_editor(pixels, wx_width, wx_height, &wx_editor);
+    } else if (state->screen == WX_SCREEN_SETTINGS) {
+        wx_draw_settings(pixels, wx_width, wx_height, &wx_settings);
     } else {
         wx_draw_app(pixels, wx_width, wx_height, wx_desktop_screen_title(state->screen));
     }
+    if (state->screen != WX_SCREEN_SETTINGS) wx_settings_apply(&wx_settings, pixels, wx_width, wx_height);
     wx_video_flip();
 }
 int main(void) {
@@ -50,6 +55,7 @@ int main(void) {
     wx_fm_init(&wx_file_manager);
     wx_editor_init(&wx_editor);
     wx_media_init(&wx_media);
+    wx_settings_init(&wx_settings);
     wx_video_init(host, 0x100000);
     ioPadInit(7);
     sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0, wx_exit_callback, 0);
@@ -87,6 +93,11 @@ int main(void) {
                             else if ((data.BTN_DOWN && !previous.BTN_DOWN)) wx_media_move(&wx_media, 1);
                             else if ((data.BTN_CROSS && !previous.BTN_CROSS)) wx_media_activate(&wx_media);
                             else if ((data.BTN_CIRCLE && !previous.BTN_CIRCLE)) wx_media_parent(&wx_media);
+                            else if ((data.BTN_START && !previous.BTN_START)) wx_desktop_handle_key(&state, WX_KEY_START);
+                        } else if (state.screen == WX_SCREEN_SETTINGS) {
+                            if ((data.BTN_LEFT && !previous.BTN_LEFT)) wx_settings_adjust(&wx_settings, -1);
+                            else if ((data.BTN_RIGHT && !previous.BTN_RIGHT)) wx_settings_adjust(&wx_settings, 1);
+                            else if ((data.BTN_CIRCLE && !previous.BTN_CIRCLE)) wx_desktop_handle_key(&state, WX_KEY_CANCEL);
                             else if ((data.BTN_START && !previous.BTN_START)) wx_desktop_handle_key(&state, WX_KEY_START);
                         } else if ((data.BTN_UP && !previous.BTN_UP)) wx_desktop_handle_key(&state, WX_KEY_UP);
                         else if ((data.BTN_DOWN && !previous.BTN_DOWN)) wx_desktop_handle_key(&state, WX_KEY_DOWN);

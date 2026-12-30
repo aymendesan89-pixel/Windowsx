@@ -87,3 +87,17 @@ void wx_draw_media_center(u32*p,u32 w,u32 h,const WxMediaCenter*m){
  text(p,w,h,85,(int)h-90,m->message,0xFF31506B,2);
  text(p,w,h,85,(int)h-62,"UP DOWN SELECT X OPEN O BACK START DESKTOP",0xFF31506B,1);
 }
+
+void wx_draw_settings(u32*p,u32 w,u32 h,const WxSettings*s){
+ if(!p||!s)return;
+ rect(p,w,h,60,45,(int)w-120,(int)h-110,0xFFF0F3F7);
+ rect(p,w,h,60,45,(int)w-120,50,0xFF244E75);
+ text(p,w,h,82,62,"SYSTEM SETTINGS",0xFFFFFFFF,2);
+ rect(p,w,h,78,138,(int)w-156,82,0xFFB8D3EA);
+ text(p,w,h,100,160,"SCREEN BRIGHTNESS",0xFF20364C,2);
+ {unsigned int i;for(i=0;i<5;i++)rect(p,w,h,460+(int)i*72,155,54,28,i<s->brightness?0xFF397FB4:0xFFB8C4D0);}
+ text(p,w,h,100,270,"DISPLAY MODE",0xFF20364C,2);
+ text(p,w,h,460,270,"CHANGE IN PS3 SYSTEM SETTINGS",0xFF687887,1);
+ text(p,w,h,85,(int)h-90,"LEFT RIGHT CHANGE BRIGHTNESS",0xFF31506B,2);
+ text(p,w,h,85,(int)h-62,"CIRCLE BACK - START DESKTOP",0xFF31506B,1);
+}
