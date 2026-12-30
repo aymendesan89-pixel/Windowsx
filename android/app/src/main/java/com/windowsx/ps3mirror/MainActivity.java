@@ -145,13 +145,9 @@ public class MainActivity extends Activity {
                         || data[2] != (byte)0xAD || data[3] != (byte)0xBC) {
                     throw new Exception("Downloaded file does not have a valid xRegistry.sys header.");
                 }
-                File out = new File(getFilesDir(), "xRegistry.sys");
-                try (FileOutputStream fos = new FileOutputStream(out)) {
-                    fos.write(data);
-                    fos.getFD().sync();
-                }
                 String registration = XRegistryReader.inspectAndProtect(this, data);
-                setStatus("Backup downloaded and verified (" + data.length + " bytes). " + registration);
+                setStatus("Registry downloaded, checked, and processed in memory (" + data.length +
+                        " bytes). The raw registry was not saved. " + registration);
             } catch (Exception e) {
                 setStatus("FTP backup failed: " + safeMessage(e) +
                         ". Check FTP is enabled, IP/user/password, and that /dev_flash2/etc/xRegistry.sys is readable.");
