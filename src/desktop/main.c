@@ -87,6 +87,7 @@ int main(void) {
                                 else if (wx_fm_selected_file_path(&wx_file_manager, selected_path, sizeof(selected_path)) && wx_editor_open(&wx_editor, selected_path)) state.screen = WX_SCREEN_TEXT_EDITOR;
                             }
                             else if ((data.BTN_CIRCLE && !previous.BTN_CIRCLE)) wx_fm_parent(&wx_file_manager);
+                            else if ((data.BTN_TRIANGLE && !previous.BTN_TRIANGLE)) wx_fm_copy_selected(&wx_file_manager);
                             else if ((data.BTN_START && !previous.BTN_START)) wx_desktop_handle_key(&state, WX_KEY_START);
                         } else if (state.screen == WX_SCREEN_MEDIA_CENTER) {
                             if ((data.BTN_UP && !previous.BTN_UP)) wx_media_move(&wx_media, -1);

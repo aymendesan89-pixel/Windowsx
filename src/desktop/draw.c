@@ -59,7 +59,7 @@ void wx_draw_file_manager(u32*p,u32 w,u32 h,const WxFileManager*f){
  text(p,w,h,85,112,f->device_mode?"STORAGE DEVICES":"FOLDER CONTENTS",0xFF20364C,2);
  {unsigned int start=f->selected>=10?f->selected-9:0;unsigned int end=start+10;if(end>f->count)end=f->count;for(i=start;i<end;i++){y=150+(int)(i-start)*54;if(i==f->selected)rect(p,w,h,78,y-8,(int)w-156,45,0xFFB8D3EA);rect(p,w,h,91,y,26,24,f->entries[i].is_dir?0xFFE3B44D:0xFF7D9DB8);text(p,w,h,132,y+6,f->entries[i].name,0xFF20364C,2);}}
  text(p,w,h,85,(int)h-90,f->message,0xFF31506B,2);
- text(p,w,h,85,(int)h-62,"UP DOWN SELECT X OPEN O BACK",0xFF31506B,1);
+ text(p,w,h,85,(int)h-62,"X OPEN O BACK TRIANGLE COPY TO HDD BACKUP",0xFF31506B,1);
 }
 void wx_draw_text_editor(u32*p,u32 w,u32 h,const WxTextEditor*e){
  static const char keys[]="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,!?-";
