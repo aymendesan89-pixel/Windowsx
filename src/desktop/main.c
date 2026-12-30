@@ -90,8 +90,10 @@ int main(void) {
                             else if ((data.BTN_TRIANGLE && !previous.BTN_TRIANGLE)) { if (wx_editor_save(&wx_editor) && wx_editor.rename_mode) wx_fm_refresh(&wx_file_manager); }
                             else if ((data.BTN_CIRCLE && !previous.BTN_CIRCLE)) wx_desktop_handle_key(&state, WX_KEY_CANCEL);
                         } else if (state.screen == WX_SCREEN_BROWSER) {
-                            if ((data.BTN_UP && !previous.BTN_UP)) wx_browser_move(&wx_browser, -1);
-                            else if ((data.BTN_DOWN && !previous.BTN_DOWN)) wx_browser_move(&wx_browser, 1);
+                            if ((data.BTN_UP && !previous.BTN_UP)) wx_browser_move(&wx_browser, -10);
+                            else if ((data.BTN_DOWN && !previous.BTN_DOWN)) wx_browser_move(&wx_browser, 10);
+                            else if ((data.BTN_LEFT && !previous.BTN_LEFT)) wx_browser_move(&wx_browser, -1);
+                            else if ((data.BTN_RIGHT && !previous.BTN_RIGHT)) wx_browser_move(&wx_browser, 1);
                             else if ((data.BTN_CROSS && !previous.BTN_CROSS)) wx_browser_type(&wx_browser);
                             else if ((data.BTN_SQUARE && !previous.BTN_SQUARE)) wx_browser_backspace(&wx_browser);
                             else if ((data.BTN_TRIANGLE && !previous.BTN_TRIANGLE)) wx_browser_go(&wx_browser);
