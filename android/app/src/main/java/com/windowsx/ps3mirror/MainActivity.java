@@ -1,6 +1,9 @@
 package com.windowsx.ps3mirror;
 
 import android.app.Activity;
+import android.graphics.Bitmap;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
@@ -20,6 +23,7 @@ import java.io.OutputStreamWriter;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.ByteBuffer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -28,10 +32,15 @@ public class MainActivity extends Activity {
     private TextView status;
     private ImageView screen;
     private Thread worker;
-    private int nativePackets;
+    private final Handler frameHandler = new Handler(Looper.getMainLooper());
+    private final byte[] frameBytes = new byte[1920 * 1088 * 4];
+    private final int[] frameSize = new int[2];
+    private Bitmap frameBitmap;
+    private boolean framePolling;
 
     private native boolean nativeStart(String host, String nickname, byte[] mac, byte[] id, byte[] key);
     private native String nativeStatus();
+    private native boolean nativeGetFrame(byte[] target, int[] dimensions);
     private native void nativeStop();
 
     static { System.loadLibrary("premo"); }
@@ -84,7 +93,7 @@ public class MainActivity extends Activity {
         stop.setText("STOP REMOTE PLAY");
         root.addView(stop);
         stop.setOnClickListener(v -> {
-            try { nativeStop(); setStatus("Remote Play stopped."); }
+            try { stopFramePolling(); nativeStop(); screen.setImageBitmap(null); setStatus("Remote Play stopped."); }
             catch (Throwable e) { setStatus("Could not stop PREMO: " + e.getClass().getSimpleName()); }
         });
 
@@ -139,22 +148,48 @@ public class MainActivity extends Activity {
                 java.util.Arrays.fill(c.id, (byte) 0);
                 java.util.Arrays.fill(c.key, (byte) 0);
                 if (!started) throw new Exception("PREMO could not start. Check PS3 Remote Play standby and registration.");
-                nativePackets = 0;
-                setStatus("PREMO session starting. Waiting for PS3 packets; video decoding is not connected yet.");
+                runOnUiThread(() -> { setStatus("PREMO connected. Initializing video decoder..."); startFramePolling(); });
             } catch (Throwable e) {
                 setStatus("PREMO start failed: " + safeMessage(e instanceof Exception ? (Exception)e : new Exception(e)));
             }
         }, "premo-start");
     }
 
-    public void onNativePacket(int kind, int magic, long clock, byte[] data) {
-        if (data == null || data.length == 0) return;
-        nativePackets++;
-        if ((nativePackets % 30) == 1) {
-            final int count = nativePackets;
-            runOnUiThread(() -> status.setText("PREMO packets received: " + count + ". Video decoder/display integration is the next step."));
-        }
+    private void startFramePolling() {
+        framePolling = true;
+        frameHandler.removeCallbacks(frameTask);
+        frameHandler.post(frameTask);
     }
+
+    private void stopFramePolling() {
+        framePolling = false;
+        frameHandler.removeCallbacks(frameTask);
+    }
+
+    private final Runnable frameTask = new Runnable() {
+        @Override public void run() {
+            if (!framePolling || isFinishing()) return;
+            try {
+                if (nativeGetFrame(frameBytes, frameSize)) {
+                    int w = frameSize[0], h = frameSize[1];
+                    if (w > 0 && h > 0 && (long) w * h * 4 <= frameBytes.length) {
+                        if (frameBitmap == null || frameBitmap.getWidth() != w || frameBitmap.getHeight() != h) {
+                            frameBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                        }
+                        frameBitmap.copyPixelsFromBuffer(ByteBuffer.wrap(frameBytes, 0, w * h * 4));
+                        screen.setImageBitmap(frameBitmap);
+                        status.setText("PS3 video is being displayed (" + w + " × " + h + ").");
+                    }
+                } else {
+                    String message = nativeStatus();
+                    if (message != null && !message.isEmpty()) status.setText(message);
+                }
+            } catch (Throwable e) {
+                status.setText("Video decode/display error: " + e.getClass().getSimpleName());
+            }
+            if (framePolling) frameHandler.postDelayed(this, 33);
+        }
+    };
 
     private void testRemotePlayPort() {
         final String ip = host.getText().toString().trim();
@@ -290,6 +325,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (worker != null) worker.interrupt();
+        stopFramePolling();
+        try { nativeStop(); } catch (Throwable ignored) { }
         super.onDestroy();
     }
 }
