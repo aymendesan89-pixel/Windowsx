@@ -102,8 +102,9 @@ public class MainActivity extends Activity {
                     String nickname = "";
                     if (response.getLength() > 16) {
                         int length = Math.min(128, response.getLength() - 16);
-                        nickname = new String(data, 16, length, StandardCharsets.US_ASCII)
-                                .replace("\u0000", "").trim();
+                        int textLength = 0;
+                        while (textLength < length && data[16 + textLength] != 0) textLength++;
+                        nickname = new String(data, 16, textLength, StandardCharsets.US_ASCII).trim();
                     }
                     final String foundIp = ip;
                     final String foundName = nickname;
